@@ -29,8 +29,8 @@ Both migrations were executed together against the primary schema in a transacti
 | Check | Core release | Expanded release | Combined |
 |---|---:|---:|---:|
 | Test definitions | 179 | 430 | 609 |
-| Parameter rows | 337 | 486 | 823 |
-| Numeric parameters | 215 | 176 | 391 |
+| Parameter rows | 337 | 488 | 825 |
+| Numeric parameters | 215 | 178 | 393 |
 | Calculated parameters | 11 | 3 | 14 |
 | Multi-parameter panels | 26 | 8 | 34 |
 | Numeric parameters with empty ranges | 0 | 0 | 0 |
@@ -40,7 +40,7 @@ Both migrations were executed together against the primary schema in a transacti
 | Parameters without provenance metadata | 0 | 0 | 0 |
 | Parameters without final catalog status | 0 | 0 | 0 |
 
-The central releases also had zero definitions without parameters, zero duplicate parameter codes and zero definitions missing specimen/method metadata in the transaction projection. All numeric parameters were assigned the `populated_reference` status, and qualitative/text parameters were assigned `not_applicable`. Every parameter now has provenance metadata, and all central definitions and parameters were marked `curated` in the catalog status fields. The migration was applied twice inside one transaction; the second application preserved the same 609 definitions, 823 parameters and 34 panels without creating duplicate parameter codes.
+The central releases also had zero definitions without parameters, zero duplicate parameter codes and zero definitions missing specimen/method metadata in the transaction projection. All numeric parameters were assigned the `populated_reference` status, and qualitative/text parameters were assigned `not_applicable`. Every parameter now has provenance metadata, and all central definitions and parameters were marked `curated` in the catalog status fields. The migration was applied twice inside one transaction; the second application preserved the same 609 definitions, 825 parameters and 34 panels without creating duplicate parameter codes.
 
 ## Component-level profiles and calculations
 
