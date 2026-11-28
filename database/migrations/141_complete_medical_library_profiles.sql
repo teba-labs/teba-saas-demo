@@ -233,7 +233,7 @@ update public.master_catalog_parameters p
 set parameter_code='UA_COLOR',parameter_name='Color',unit='',value_type='choice',
     choices=jsonb_build_array('Pale yellow','Yellow','Dark yellow','Amber','Red','Brown','Other'),
     reference_ranges=jsonb_build_array(jsonb_build_object('text','Yellow')),
-    result_input_mode='choice',reference_interval_status='not_applicable'
+    result_input_mode='single_choice',reference_interval_status='not_applicable'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='URINE' and p.parameter_code='URINE';
 with components(code,name,unit,kind,opts,lo,hi,ord) as (values
@@ -264,7 +264,7 @@ select t.id,c.code,c.name,c.unit,c.kind,
  c.opts,c.ord,true,'manual',jsonb_build_object('section','Urine examination'),
  jsonb_build_array(jsonb_build_object('title','University of Iowa Urinalysis Microscopy','url','https://www.healthcare.uiowa.edu/path_handbook/appendix/chem/urinalysis.html')),
  'curated',case when c.kind='numeric' then 'populated_reference' else 'not_applicable' end,
- case when c.kind='numeric' then 'numeric_decimal' else c.kind end
+ case when c.kind='numeric' then 'numeric_decimal' when c.kind='choice' then 'single_choice' else c.kind end
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join components c
 where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='URINE'
 and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=c.code);
@@ -275,7 +275,7 @@ where master_code='STOOL' and release_id=(select id from public.master_catalog_r
 update public.master_catalog_parameters p set parameter_code='ST_COLOR',parameter_name='Color',value_type='choice',
  choices=jsonb_build_array('Brown','Yellow','Green','Black','Red','Pale','Other'),
  reference_ranges=jsonb_build_array(jsonb_build_object('text','Brown')),
- result_input_mode='choice',reference_interval_status='not_applicable'
+ result_input_mode='single_choice',reference_interval_status='not_applicable'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='STOOL' and p.parameter_code='STOOL';
 with components(code,name,unit,kind,opts,lo,hi,ord) as (values
