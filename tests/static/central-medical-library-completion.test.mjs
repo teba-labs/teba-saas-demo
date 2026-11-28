@@ -47,6 +47,9 @@ test('suggested intervals are explicit and never silently promoted to clinical a
 
 test('qualitative tests use selectable result values and numeric tests have units and interval guidance', () => {
   assert.match(migration, /'positive_negative'/);
+  assert.match(migration, /'ANTI_TPO'/);
+  assert.match(migration, /'ANTI_TG'/);
+  assert.match(migration, /set test_kind='individual'/);
   assert.match(migration, /'Negative','Positive','Equivocal'/);
   assert.match(migration, /'GFR' then 'mL\/min\/1\.73m2'/);
   assert.match(migration, /'C_PEPTIDE_FASTING','C_PEPTIDE_RANDOM'\) then 'ng\/mL'/);
