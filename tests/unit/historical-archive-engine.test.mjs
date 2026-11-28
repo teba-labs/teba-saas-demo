@@ -35,6 +35,7 @@ test('blank mapped horizontal parameter cells remain visible as missing values',
   assert.equal(result.counts.results,1);
   assert.equal(result.counts.partial,1);
   assert.equal(result.visits[0].missingResults,1);
+  assert.deepEqual(result.visits[0].tests[0].missingParameterNames,['WBC']);
 });
 
 test('duplicate test rows are counted and not double-counted in visit totals',()=>{
