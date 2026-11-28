@@ -35,6 +35,9 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(repository, /sourceStored: false/);
   assert.match(repository, /from\('historical_visits'\)/);
   assert.match(repository, /historical_visit_id: visitIds\.get/);
+  assert.match(repository, /from\('historical_visit_tests'\)/);
+  assert.match(repository, /historical_visit_test_id: visitTestIds\.get/);
+  assert.match(importer, /testsSaved/);
   assert.match(importer, /const visits=await Promise\.all\(visitClassification\.visits/);
   assert.match(importer, /!prepared\.length&&!visitClassification\.visits\.length/);
   assert.match(repository, /records.length > 100000/);
@@ -79,4 +82,7 @@ test('historical results are opt-in in reception and results screens', async () 
   assert.match(linkMigration, /private\.can_access_branch/);
   assert.match(linkMigration, /and patient_id is null/);
   assert.match(linkMigration, /grant execute[\s\S]*to authenticated/i);
+  const testManifestMigration = await readFile(new URL('../../supabase/migrations/20261128171754_historical_visit_tests.sql', import.meta.url), 'utf8');
+  assert.match(testManifestMigration, /create table if not exists public\.historical_visit_tests/);
+  assert.match(testManifestMigration, /force row level security/i);
 });
