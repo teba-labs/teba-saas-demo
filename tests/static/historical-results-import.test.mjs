@@ -38,6 +38,10 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(repository, /from\('historical_visit_tests'\)/);
   assert.match(repository, /historical_visit_test_id: visitTestIds\.get/);
   assert.match(repository, /parameter_names: test\.parameter_names/);
+  assert.match(repository, /from\('historical_visit_tests'\)/);
+  assert.match(repository, /missing_parameter_names/);
+  assert.match(repository, /historical_visit_test_id/);
+  assert.match(display, /missing_parameters/);
   assert.match(importer, /missing_parameter_names:test\.missingParameterNames/);
   assert.match(importer, /testsSaved/);
   assert.match(importer, /const visits=await Promise\.all\(visitClassification\.visits/);
