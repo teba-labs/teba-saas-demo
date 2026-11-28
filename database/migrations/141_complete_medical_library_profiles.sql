@@ -138,7 +138,27 @@ where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
   and t.master_code in ('BLOOD_FILM','HB_ELECTROPHORESIS','KARYOTYPING');
 
 with seed(code,unit,lo,hi,sex,age_min,age_max) as (values
+ ('17_OHP','ng/dL',15,70,'female',18,40),('17_OHP','ng/dL',35,290,'female',18,40),('17_OHP','ng/dL',27,199,'male',18,120),
  ('ASOT','IU/mL',0,200,'all',18,120),('HS_CRP','mg/L',0,3,'all',18,120),
+ ('ADRENALINE','pg/mL',0,100,'all',18,120),('ALDO_RENIN','ratio',0,30,'all',18,120),
+ ('ANDROGEN','ng/dL',30,150,'male',18,120),('ANDROGEN','ng/dL',0.5,6.5,'female',18,120),
+ ('CA_CREAT','mg/mg creatinine',0,0.2,'all',18,120),('CATECHOLAMINES','pg/mL',0,100,'all',18,120),
+ ('CORTISOL_RANDOM','ug/dL',2,25,'all',18,120),('DHEA','ng/mL',0.3,5.5,'all',18,120),
+ ('E1','pg/mL',10,60,'male',18,120),('E1','pg/mL',17,200,'female',18,45),('E1','pg/mL',7,40,'female',46,120),
+ ('GFR','mL/min/1.73m2',60,130,'all',18,120),
+ ('GH_60MIN','ng/mL',0,5,'all',18,120),('GH_90MIN','ng/mL',0,5,'all',18,120),('GH_120MIN','ng/mL',0,5,'all',18,120),
+ ('GROWTH_HORMONE','ng/mL',0,5,'all',18,120),
+ ('IGF_1','ng/mL',116,358,'all',18,25),('IGF_1','ng/mL',117,329,'all',26,30),('IGF_1','ng/mL',115,307,'all',31,35),
+ ('IGF_1','ng/mL',109,284,'all',36,40),('IGF_1','ng/mL',101,267,'all',41,45),('IGF_1','ng/mL',94,252,'all',46,50),
+ ('IGF_1','ng/mL',87,238,'all',51,55),('IGF_1','ng/mL',81,225,'all',56,60),('IGF_1','ng/mL',75,212,'all',61,65),
+ ('IGF_1','ng/mL',69,200,'all',66,70),('IGF_1','ng/mL',64,188,'all',71,120),
+ ('INHIBIN_B','pg/mL',47,308,'male',18,120),('INSULIN_AB','U/mL',0,0.4,'all',18,120),
+ ('K_URINE','mmol/24h',25,125,'all',18,120),('LPB','mg/dL',55,125,'all',18,120),
+ ('METANEPHRINES','ug/24h',182,762,'all',18,120),('NORMETANEPHRINE','ug/24h',128,484,'all',18,120),
+ ('RENIN','ng/mL/h',0.2,4.3,'all',18,120),('SHBG','nmol/L',10,57,'male',18,120),('SHBG','nmol/L',18,144,'female',18,120),
+ ('TESTOSTERONE_FREE','pg/mL',5,21,'male',18,120),('TESTOSTERONE_FREE','pg/mL',0.1,6.4,'female',18,120),
+ ('URINE_CATECHOL','ug/24h',65,400,'all',18,120),('URINE_CREATININE','mg/dL',20,320,'all',18,120),
+ ('URINE_PROTEIN','mg/dL',0,15,'all',18,120),
  ('PHOSPHOLIPID_IGG','GPL U/mL',0,20,'all',18,120),('PHOSPHOLIPID_IGM','MPL U/mL',0,20,'all',18,120),
  ('ACTH_AM','pg/mL',7,63,'all',18,120),('ACTH_PM','pg/mL',0,30,'all',18,120),
  ('ADH','pg/mL',0,4.7,'all',18,120),('ALB_CREAT','mg/g creatinine',0,30,'all',18,120),
@@ -176,7 +196,7 @@ set unit=g.unit,value_type='numeric',result_input_mode='numeric_decimal',
  clinical_review_status='curated',
  clinical_metadata=coalesce(p.clinical_metadata,'{}'::jsonb)||jsonb_build_object('reference_interval_basis','Age/sex-stratified clinical interval or decision threshold')
 from grouped g
-where p.master_test_id=g.id and p.parameter_code in (select code from seed);
+where p.master_test_id=g.id and p.parameter_code=g.code;
 
 -- These are numeric decision thresholds/assay reference intervals, not binary results.
 update public.master_catalog_parameters p
