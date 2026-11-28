@@ -1,4 +1,4 @@
-const META_KEYS = new Set(['format','raw_original','raw_result_at','raw_age','raw_age_unit']);
+const META_KEYS = new Set(['format','raw_original','raw_result_at','raw_age','raw_age_unit','missing_parameters']);
 
 function displayValue(value) {
   if (value == null || value === '') return '';
@@ -23,6 +23,10 @@ export function historicalResultEntries(resultData) {
       const rendered = displayValue(value);
       entries.push({ label: name, value: rendered || 'غير متوفر في المصدر' });
     }
+  }
+  const existingParameterLabels = new Set(entries.map(entry => entry.label));
+  for (const name of Array.isArray(payload.missing_parameters) ? payload.missing_parameters : []) {
+    if (!existingParameterLabels.has(name)) entries.push({ label: name, value: 'غير متوفر في المصدر' });
   }
   if (payload.value != null && payload.value !== '') entries.unshift({ label: 'النتيجة', value: displayValue(payload.value) });
   if (payload.unit) entries.push({ label: 'الوحدة', value: displayValue(payload.unit) });
