@@ -36,10 +36,11 @@ pendingWorkbookScan={...scan,fileName:file.name};
  const issueDetails=scan.sheets.map(sheet=>{const issues=sheet.analysis?.issues||[];return issues.length?'<details><summary>'+esc(sheet.name)+' · '+issues.length+' ملاحظة</summary><ul>'+issues.slice(0,40).map(item=>'<li>صف '+Number(item.row)+': '+esc(item.message)+'</li>').join('')+'</ul></details>':'';}).join('');
  const report=element('div');report.className='validationPanel';
  report.innerHTML='<h3>نتيجة فحص الملف بالكامل</h3><div class="history-analysis-kpis"><article><span>الشيتات</span><strong>'+s.sheetCount+'</strong></article><article><span>الصفوف المستخرجة</span><strong>'+s.records+'</strong></article><article><span>المشكلات</span><strong>'+s.issues+'</strong></article><article><span>أرقام غير صالحة</span><strong>'+s.invalidNumbers+'</strong></article><article><span>التكرارات المحتملة</span><strong>'+s.duplicates+'</strong></article><article><span>الإجماليات المستبعدة</span><strong>'+s.aggregates+'</strong></article><article><span>الشيتات الفارغة</span><strong>'+s.emptySheets+'</strong></article></div><p>الفترة المكتشفة: '+esc(period)+'. النطاق مأخوذ من تواريخ الملف، ولا توجد سنوات ثابتة.</p><div class="table-wrap"><table><thead><tr><th>الشيت</th><th>التصنيف</th><th>صفوف البيانات</th><th>بنود مستخرجة</th><th>مشكلات</th><th>الفترة</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+issueDetails+'<p class="hint">الصفوف غير المفهومة والمكررة لا تدخل الاعتماد تلقائيًا. يمكنك فتح تفاصيل أي شيت عند الحاجة فقط.</p>';
- const go=element('button','استيراد كل الشيتات والبيانات المفهومة');go.type='button';go.disabled=!scan.sheets.some(x=>x.ready&&x.analysis?.records?.length);go.addEventListener('click',()=>importEntireWorkbook().catch(e=>note(e.message||'فشل استيراد الملف.',true)));report.append(go);
+ const go=element('button','موافق، اعتمد الملف كله واستورد البيانات المفهومة');go.type='button';go.disabled=!scan.sheets.some(x=>x.ready&&x.analysis?.records?.length);go.addEventListener('click',()=>approveWholeWorkbookFromScan().catch(e=>note(e.message||'فشل اعتماد الملف.',true)));report.append(go);
  $('ownerFinancialValidation').replaceChildren(report);
  return scan;
 }
+async function approveWholeWorkbookFromScan(){await importEntireWorkbook();if(pendingWorkbookApproval?.periods?.length)await approveEntireWorkbook();else if(pendingWorkbookApproval){pendingWorkbookApproval=null;await advanceQueuedImport();}}
 async function importEntireWorkbook(){
  if(!pendingWorkbookScan||!file)throw new Error('افحص الملف بالكامل أولًا.');
  const scan=pendingWorkbookScan,branchId=$('ownerFinancialBranch')?.value||'';let importedSheets=0,importedRows=0;const batchIds=[];
@@ -56,7 +57,7 @@ async function importEntireWorkbook(){
  await refreshOwnerFinancialArchive();if(window.__refreshOwnerDashboard)await window.__refreshOwnerDashboard();
  const panel=element('div');panel.className='validationPanel';
  panel.innerHTML='<h3>اكتمل استيراد الملف</h3><p>تم استيراد '+importedRows+' صف عبر '+importedSheets+' شيت. الفترات: '+(periods[0]||'—')+' إلى '+(periods.at(-1)||'—')+'. البيانات معلقة ولن تدخل الداشبورد قبل الاعتماد.</p>';
- if(periods.length){const approve=element('button','اعتماد الملف كله وإدخال بياناته للداشبورد');approve.type='button';approve.addEventListener('click',()=>approveEntireWorkbook().catch(e=>note(e.message||'تعذر اعتماد الملف.',true)));panel.append(approve);}else{panel.append(element('p','لا توجد فترات مالية مؤرخة؛ قوائم الأسعار المستخرجة حُفظت مباشرة كمراجع غير شهرية.'));const next=element('button','متابعة الملف التالي');next.type='button';next.addEventListener('click',()=>advanceQueuedImport().catch(e=>note(e.message,true)));panel.append(next);}$('ownerFinancialValidation').append(panel);
+ if(!periods.length)panel.append(element('p','لا توجد فترات مالية مؤرخة؛ قوائم الأسعار المستخرجة حُفظت مباشرة كمراجع غير شهرية.'));$('ownerFinancialValidation').append(panel);
  note('تم استيراد الشيتات المفهومة. راجع ملخص الفحص ثم اعتمد الملف كله.');
 }
 async function approveEntireWorkbook(){
