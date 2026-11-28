@@ -129,7 +129,7 @@ function rowObject(row, mapping) {
   for(const item of mapping||[]) {
     if(item.fieldKey==='parameter_columns') {
       const value=cleanCell(row?.[item.columnIndex]);
-      if(value!=='') parameters[cleanCell(item.header)||('Parameter '+(item.columnIndex+1))]=value;
+      parameters[cleanCell(item.header)||('Parameter '+(item.columnIndex+1))]=value;
     } else if(item.fieldKey && counts.get(item.fieldKey)===1) out[item.fieldKey]=cleanCell(row?.[item.columnIndex]);
   }
   if(Object.keys(parameters).length) out.parameter_columns=parameters;
