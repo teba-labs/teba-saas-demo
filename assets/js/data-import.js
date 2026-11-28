@@ -138,6 +138,21 @@ async function prepareHistoricalSheet(sheet,button){
  const root=$('sheetDetails'),panel=el('section');panel.className='validationPanel';panel.append(el('h3','مراجعة واعتماد النتائج التاريخية'));
  const stats=el('div');stats.className='validationStats';
  for(const [label,value] of [['زيارات مفهومة',visitClassification.counts.visits],['زيارات مكتملة',visitClassification.counts.complete],['زيارات جزئية',visitClassification.counts.partial],['زيارات بلا نتائج',visitClassification.counts.incomplete],['صفوف غير مؤكدة',visitClassification.counts.uncertain],['تحاليل مستخرجة',visitClassification.counts.tests],['نتائج موجودة',visitClassification.counts.results],['صفوف مكررة',visitClassification.counts.duplicates],['صفوف قابلة للترحيل',prepared.length],['صفوف مستبعدة',rejected.length],['أسماء مرضى مختلفة',new Set(prepared.map(x=>x.patient_name_snapshot)).size]]){const item=el('div');item.append(el('small',label),el('b',value));stats.append(item);}panel.append(stats);
+ const exceptions=visitClassification.visits.filter(visit=>visit.status!=='complete'||visit.missingResults>0);
+ if(exceptions.length){
+  const heading=el('h4','مراجعة الاستثناءات والبيانات الناقصة ('+exceptions.length+')');
+  const list=el('ul');
+  exceptions.slice(0,100).forEach(visit=>{
+   const missingTests=visit.tests.filter(test=>test.resultsCount===0).map(test=>test.testName);
+   const missingParams=visit.tests.flatMap(test=>test.missingParameterNames||[]);
+   const details=[];
+   if(missingTests.length)details.push('تحاليل بلا نتائج: '+missingTests.join('، '));
+   if(missingParams.length)details.push('بارامترات ناقصة: '+[...new Set(missingParams)].join('، '));
+   list.append(el('li',visit.patientName+' · '+visit.visitDate+' · '+visit.status+' — '+(details.join('؛ ')||'بيانات تحتاج مراجعة')));
+  });
+  panel.append(heading,list);
+  if(exceptions.length>100)panel.append(el('p','يُعرض أول 100 استثناء هنا؛ إجمالي الاستثناءات '+exceptions.length+'.'));
+ }
  if(rejected.length){const list=el('ul');rejected.slice(0,30).forEach(x=>list.append(el('li','صف '+x.row+': '+x.reason)));panel.append(list);}
  const allNames=[...new Set(visitClassification.visits.map(x=>x.patientName))],names=allNames.slice(0,100);state.patientLinks={};
  panel.append(el('p','مطابقة المرضى لا تتم تلقائيًا. راجع المرشحين حسب الاسم والعمر وتواريخ الزيارات السابقة، واختر المريض الصحيح أو اترك الاسم محفوظًا كنص تاريخي دون ربط.'));
