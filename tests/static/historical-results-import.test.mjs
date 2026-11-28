@@ -44,7 +44,7 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(importer, /missing_parameter_names:test\.missingParameterNames/);
   assert.match(importer, /testsSaved/);
   assert.match(importer, /const visits=await Promise\.all\(validVisitClassification/);
-  assert.match(importer, /!prepared\.length&&!visitClassification\.visits\.length/);
+  assert.match(importer, /!prepared\.length&&!validVisitClassification\.length/);
   assert.match(repository, /records.length > 100000/);
   assert.match(repository, /client: injectedClient = null/);
   assert.match(repository, /injectedClient \|\| db\(\)/);
