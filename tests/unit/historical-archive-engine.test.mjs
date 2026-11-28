@@ -16,6 +16,17 @@ test('historical visit completeness is grouped by patient name and explicit date
   assert.equal(result.visits.find(x=>x.patientName==='مريض بلا نتيجة').status,'incomplete');
 });
 
+test('vertical parameter rows are grouped under one test and partial parameter sets stay partial',()=>{
+  const result=classifyHistoricalVisits([
+    {patient_name:'ليلى',result_date:'2024-06-01',test_code:'CBC',test_name:'CBC',parameter_name:'Hb',result_value:'12.1',unit:'g/dL'},
+    {patient_name:'ليلى',result_date:'2024-06-01',test_code:'CBC',test_name:'CBC',parameter_name:'WBC',result_value:'',unit:'10^9/L'},
+  ]);
+  assert.equal(result.counts.tests,1);
+  assert.equal(result.counts.results,1);
+  assert.equal(result.counts.partial,1);
+  assert.equal(result.visits[0].missingResults,1);
+});
+
 test('duplicate test rows are counted and not double-counted in visit totals',()=>{
   const row={patient_name:'سارة',result_date:'2024-05-01',test_code:'CBC',result_value:'12'};
   const result=classifyHistoricalVisits([row,{...row}]);
