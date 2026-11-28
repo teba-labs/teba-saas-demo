@@ -36,12 +36,12 @@ export async function findHistoricalPatientCandidates({ tenantId, branchId, name
 
 /** Import batches and source files are owner-only; the original workbook is retained in private storage. */
 export async function importHistoricalResults({
-  tenantId, branchId, userId, file, fileSha256, sheetName, mappingSignature, mappingSnapshot = {}, sheetSummary = [], records = []
+  tenantId, branchId, userId, file, fileSha256, sheetName, mappingSignature, mappingSnapshot = {}, sheetSummary = [], records = [], onProgress = null
 } = {}) {
   need(tenantId, 'tenantId'); need(branchId, 'branchId'); need(userId, 'userId');
   need(file, 'file'); need(fileSha256, 'fileSha256'); need(sheetName, 'sheetName'); need(mappingSignature, 'mappingSignature');
   if (!Array.isArray(records) || !records.length) throw new Error('لا توجد نتائج تاريخية صالحة للاعتماد.');
-  if (records.length > 50000) throw new Error('الملف يتجاوز 50 ألف نتيجة في الدفعة الواحدة؛ قسّمه إلى ملفات أصغر.');
+  if (records.length > 100000) throw new Error('الورقة تتجاوز 100 ألف نتيجة في الدفعة الواحدة؛ قسّمها إلى أوراق أصغر.');
   const client = db();
   const { data: existing, error: lookupError } = await client.from('historical_import_batches')
     .select('id,status,rows_inserted,rows_total,storage_path,created_at')
@@ -89,6 +89,7 @@ export async function importHistoricalResults({
       failed += chunk.length;
       if (failures.length < 20) failures.push({ start: offset + 1, end: offset + chunk.length, message: error.message || 'تعذر حفظ المجموعة.' });
     }
+    try { onProgress?.({ processed: offset + chunk.length, total: records.length, inserted, skipped, failed }); } catch {}
   }
 
   const { count: storedCount, error: countError } = await client.from('historical_results').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).eq('branch_id', branchId).eq('import_batch_id', batch.id);
