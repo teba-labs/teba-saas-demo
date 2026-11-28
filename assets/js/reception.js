@@ -4,14 +4,14 @@ import { loadMyTenantContext } from '../../core/tenant/context.js';
 import { getPreferredTenantId, getPreferredBranchId, rememberWorkspaceSelection } from '../../core/tenant/workspace-selection.js';
 import { findPatients, createPatient, getOpenWorkday, createVisitIntake, recordPayment, listBranchOutstandingBalances } from '../../modules/reception/repository.js';
 import { listCatalog, listCurrentPrices, listTestParameters, warmCatalogParameters, setCurrentPrice } from '../../modules/catalog/repository.js';
-import { listHistoricalResults } from '../../modules/migration/historical-results-repository.js';
+import { listHistoricalResults, confirmHistoricalPatientLink } from '../../modules/migration/historical-results-repository.js';
 import { renderHistoricalResultValues } from '../../modules/results/historical-display.js';
 import { startBackgroundSync } from '../../offline/background-sync.js';
 import { getLabAssetPublicUrl } from '../../modules/settings/assets-repository.js';
 import { cacheRows, getCachedRows, replaceCachedRows } from '../../offline/cache.js';
 
 const $ = id => document.getElementById(id);
-const state = { context:null, userId:null, tenant:null, branch:null, staff:[], workday:null, patient:null, catalog:[], prices:new Map(), selected:new Set(), parameters:new Map(), busy:false, stopSync:null, lastVisit:null, visitNumberPromise:null };
+const state = { context:null, userId:null, tenant:null, branch:null, staff:[], workday:null, patient:null, catalog:[], prices:new Map(), selected:new Set(), parameters:new Map(), busy:false, stopSync:null, lastVisit:null, visitNumberPromise:null, pendingHistoricalLinkIds:new Set(), historicalSuggestionTimer:null };
 window.taibaGetReceptionContext=()=>state.tenant&&state.branch?{
   tenantId:state.tenant.id,branchId:state.branch.id,accountType:state.tenant.accountType,
   staffId:$('staffSelect')?.value||null,branches:(state.tenant.branches||[]).map(b=>({id:b.id,name:b.name}))
@@ -249,6 +249,35 @@ function syncAgeFromDob(){
   $('patientDob').setCustomValidity('');
   return true;
 }
+async function searchPotentialHistoricalRecords(){
+ const name=$('patientName').value.trim(),panel=$('newPatientHistoricalSuggestions'),host=$('newPatientHistoricalList');
+ state.pendingHistoricalLinkIds.clear();
+ if(name.length<3){panel.hidden=true;host.replaceChildren();return;}
+ if(globalThis.navigator?.onLine===false){panel.hidden=false;host.textContent='البحث عن التاريخ القديم يحتاج اتصالًا بالإنترنت؛ يمكنك متابعة التسجيل دون ربط أي سجل.';return;}
+ panel.hidden=false;host.textContent='جارٍ البحث عن سجلات تاريخية محتملة…';
+ try{
+  const rows=await listHistoricalResults({tenantId:state.tenant.id,branchId:state.branch.id,search:name,limit:40});
+  if($('patientName').value.trim()!==name)return;
+  host.replaceChildren();
+  if(!rows.length){host.textContent='لم نعثر على نتائج تاريخية بهذا الاسم في الفرع الحالي.';return;}
+  for(const row of rows){
+   const card=document.createElement('article');card.className='historical-result-card';
+   const title=document.createElement('strong');title.textContent=row.patient_name_snapshot+' · '+row.test_name_snapshot+' · '+row.result_date;card.append(title);
+   const meta=document.createElement('small');meta.textContent=(row.patient_age_raw?'العمر وقتها: '+row.patient_age_raw+' '+(row.patient_age_unit||'')+' · ':'')+(row.patient_id?'مرتبط بالفعل بملف مريض آخر/مسجل':'سجل تاريخي غير مربوط بمريض');card.append(meta);
+   card.append(renderHistoricalResultValues(row.result_data));
+   if(!row.patient_id){
+    const label=document.createElement('label');label.className='historyMatch';
+    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.value=row.id;
+    checkbox.addEventListener('change',()=>{if(checkbox.checked)state.pendingHistoricalLinkIds.add(row.id);else state.pendingHistoricalLinkIds.delete(row.id);});
+    const text=document.createElement('span');text.textContent='تأكدت أن هذا السجل يخص نفس الشخص — اربطه بعد حفظ المريض';
+    label.append(checkbox,text);card.append(label);
+   }else{
+    const warning=document.createElement('small');warning.textContent='هذا السجل مرتبط بالفعل بملف مريض؛ راجع البحث عن المرضى المسجلين بدل إنشاء ملف مكرر.';card.append(warning);
+   }
+   host.append(card);
+  }
+ }catch(error){host.textContent=error.message||'تعذر البحث عن السجلات التاريخية.';}
+}
 async function addNewPatient(button){
   const fullName=$('patientName').value.trim();if(!fullName){notice('اكتب اسم المريض أولًا.',true);$('patientName').focus();return;}
   const phone=$('patientPhone').value.trim()||null;
@@ -264,14 +293,24 @@ async function addNewPatient(button){
       fullName,phone,dateOfBirth,ageValue:age,ageUnit:unit,patientNumber:$('patientNumberPreview').value,
       sex,createdByStaffId:currentStaff()
     }});
+    let linkedHistorical=0,linkWarning='';
+    const confirmedIds=[...state.pendingHistoricalLinkIds].slice(0,200);
+    if(confirmedIds.length){
+      if(patient.offline_pending)linkWarning=' المريض محفوظ محليًا؛ ربط النتائج التاريخية سيحتاج الاتصال بعد المزامنة.';
+      else try{linkedHistorical=await confirmHistoricalPatientLink({tenantId:state.tenant.id,branchId:state.branch.id,patientId:patient.id,historicalResultIds:confirmedIds});}
+      catch(error){linkWarning=' تم تسجيل المريض، لكن تعذر ربط بعض النتائج التاريخية؛ ظلت محفوظة دون تغيير.';
+      }
+    }
+    state.pendingHistoricalLinkIds.clear();
     setPatient(patient);$('patientSearch').value='';$('patientMatches').replaceChildren();$('newPatientForm').reset();syncAgeFromDob();
+    $('newPatientHistoricalSuggestions').hidden=true;$('newPatientHistoricalList').replaceChildren();
     $('patientNumberPreview').value=makeCode('P');
-    if(patient.offline_pending){$('pendingSyncNotice').hidden=false;notice('تم حفظ المريض محليًا. ستتم مزامنته وربط الزيارة به بعد عودة الاتصال.');}
-    else notice('تم تسجيل المريض واختياره بنجاح.');
+    if(patient.offline_pending){$('pendingSyncNotice').hidden=false;notice('تم حفظ المريض محليًا. ستتم مزامنته وربط الزيارة به بعد عودة الاتصال.'+linkWarning);}
+    else notice(linkedHistorical?'تم تسجيل المريض وربط '+linkedHistorical+' سجل تاريخي بعد تأكيدك.'+linkWarning:'تم تسجيل المريض واختياره بنجاح.'+linkWarning);
   }catch(error){notice(error.message||'تعذر تسجيل المريض.',true);}finally{busy(button,false);updateTotals();}
 }
 async function clearIntake(){
-  state.patient=null;state.selected.clear();state.parameters.clear();setPatient(null);
+  state.patient=null;state.selected.clear();state.parameters.clear();state.pendingHistoricalLinkIds.clear();setPatient(null);
   $('patientSearch').value='';$('patientMatches').innerHTML='<p class="muted">ابدأ البحث لاختيار مريض مسجل.</p>';
   $('newPatientForm').reset();syncAgeFromDob();$('newPatientDetails').open=false;$('catalogSearch').value='';
   $('referredBy').value='';$('visitNotes').value='';$('discount').value='0';$('initialPayment').value='0';$('initialPaymentMethod').value='cash';
@@ -396,6 +435,7 @@ document.querySelector('.reception-section-nav')?.addEventListener('click',event
 function focusNewPatient(){ $('newPatientDetails').open=true; $('patientName').focus(); }
 function bindKeyboard(){
   $('patientDob').addEventListener('change',syncAgeFromDob);
+  $('patientName').addEventListener('input',()=>{clearTimeout(state.historicalSuggestionTimer);state.pendingHistoricalLinkIds.clear();state.historicalSuggestionTimer=setTimeout(()=>searchPotentialHistoricalRecords(),350);});
   $('newPatientDetails').addEventListener('toggle',()=>{if($('newPatientDetails').open)requestAnimationFrame(()=>$('patientName').focus());});
   $('newPatientForm').addEventListener('keydown',e=>{
     if(e.key!=='Enter'||e.target.matches('textarea,button,input[type="submit"],input[type="button"],input[type="checkbox"],input[type="radio"]'))return;
