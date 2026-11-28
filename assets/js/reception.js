@@ -312,7 +312,7 @@ async function addNewPatient(button){
 async function clearIntake(){
   state.patient=null;state.selected.clear();state.parameters.clear();state.pendingHistoricalLinkIds.clear();setPatient(null);
   $('patientSearch').value='';$('patientMatches').innerHTML='<p class="muted">ابدأ البحث لاختيار مريض مسجل.</p>';
-  $('newPatientForm').reset();syncAgeFromDob();$('newPatientDetails').open=false;$('catalogSearch').value='';
+  $('newPatientForm').reset();syncAgeFromDob();$('newPatientHistoricalSuggestions').hidden=true;$('newPatientHistoricalList').replaceChildren();$('newPatientDetails').open=false;$('catalogSearch').value='';
   $('referredBy').value='';$('visitNotes').value='';$('discount').value='0';$('initialPayment').value='0';$('initialPaymentMethod').value='cash';
   $('postSaveActions').hidden=true;$('paymentReceipt').hidden=true;await newReferenceCodes();renderCatalog();$('patientSearch').focus();
 }
