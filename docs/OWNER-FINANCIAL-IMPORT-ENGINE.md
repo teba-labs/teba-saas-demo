@@ -22,7 +22,7 @@ A flexible historical-finance recovery path for independent laboratories. The im
 - The original workbook is stored once per upload in the tenant's private `tenant-backups` storage path; sheet batches retain their own mappings, summaries and source row references.
 - New dated rows remain pending and do not affect approved dashboard values.
 - Identical rows are skipped; changed rows are kept as revisions. Prior revisions remain in the archive after activation.
-- A single workbook-level approval activates all pending periods from that workbook, and writes monthly approval snapshots for every detected month.
+- A single workbook-level approval activates all pending periods from that workbook and writes monthly approval snapshots for detected monthly data. Year-only summary rows are tagged as annual totals, activated separately, and shown in annual reporting without being falsely assigned to January or divided across months.
 - The approval action checks that no unrelated pending batch exists in the same month before activating it, preventing accidental approval of another upload.
 - Price-only reference rows without dates are retained separately and are not used as dated monthly totals.
 
@@ -39,7 +39,7 @@ Existing tables are reused:
 - `owner_dashboard_source_settings`
 - `owner_dashboard_month_approvals`
 
-Migration `20261128154529_owner_financial_row_activation.sql` is applied to the user's existing Supabase test project `teba-lis-demo` (`hgqwpykeazuzceeiumjg`). The activation RPC is SECURITY INVOKER, checks tenant-owner authorization, denies anon execution and grants execution to authenticated users. Existing tenant-owner RLS policies are retained.
+Migrations `20261128154529_owner_financial_row_activation.sql` and `20261128161000_owner_financial_annual_period_protection.sql` are applied to the user's existing Supabase test project `teba-lis-demo` (`hgqwpykeazuzceeiumjg`). The activation RPC is SECURITY INVOKER, checks tenant-owner authorization, denies anon execution and grants execution to authenticated users. Existing tenant-owner RLS policies are retained.
 
 ## Verification boundary
 The merged baseline's earlier static and responsive checks and a transactional cloud smoke test were reported as passing. Subsequent direct-to-main importer enhancements must pass the repository's automated checks and browser workflow before the complete upload-and-approval journey is considered verified. No claim of arbitrary-format 100% semantic understanding is made.
