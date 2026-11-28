@@ -607,15 +607,21 @@ async function loadHistoricalComparison(visitId, patient){
  if(!patient?.id&&!String(patient?.full_name||'').trim()){host.textContent='لا توجد هوية مريض كافية للبحث في التاريخ.';return;}
  try{
   const cacheKey=patient.id||('name:'+String(patient.full_name).normalize('NFKC').toLocaleLowerCase('ar').replace(/\\s+/g,' ').trim());
-  let rows=state.historicalPatientCache.get(cacheKey);
-  if(!rows){
-   const [linked,unlinked]=await Promise.all([
-    patient.id?listHistoricalResults({tenantId:state.tenant.id,branchId:state.branch.id,patientId:patient.id,limit:200}):Promise.resolve([]),
-    listHistoricalResults({tenantId:state.tenant.id,branchId:state.branch.id,search:patient.full_name||'',limit:200})
-   ]);
-   const normalizeHistoricalName=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ').trim();
-   rows=[...new Map([...linked,...unlinked.filter(row=>!row.patient_id&&normalizeHistoricalName(row.patient_name_snapshot)===normalizeHistoricalName(patient.full_name))].map(row=>[row.id,row])).values()].sort((a,b)=>String(b.result_date).localeCompare(String(a.result_date)));
-   state.historicalPatientCache.set(cacheKey,rows);
+  const cached=state.historicalPatientCache.get(cacheKey);
+  let rows;
+  if(cached){rows=await cached;}
+  else{
+   const pending=(async()=>{
+    const [linked,unlinked]=await Promise.all([
+     patient.id?listHistoricalResults({tenantId:state.tenant.id,branchId:state.branch.id,patientId:patient.id,limit:200}):Promise.resolve([]),
+     listHistoricalResults({tenantId:state.tenant.id,branchId:state.branch.id,search:patient.full_name||'',limit:200})
+    ]);
+    const normalizeHistoricalName=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ').trim();
+    return [...new Map([...linked,...unlinked.filter(row=>!row.patient_id&&normalizeHistoricalName(row.patient_name_snapshot)===normalizeHistoricalName(patient.full_name))].map(row=>[row.id,row])).values()].sort((a,b)=>String(b.result_date).localeCompare(String(a.result_date)));
+   })();
+   state.historicalPatientCache.set(cacheKey,pending);
+   try{rows=await pending;state.historicalPatientCache.set(cacheKey,rows);}
+   catch(error){state.historicalPatientCache.delete(cacheKey);throw error;}
   }
   host.replaceChildren();
   if(!rows.length){host.textContent='لا توجد نتائج تاريخية معتمدة لهذا المريض في الفرع الحالي.';return;}
