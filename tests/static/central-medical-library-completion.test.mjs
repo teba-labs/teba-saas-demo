@@ -17,6 +17,14 @@ test('central medical library enrichment is additive and idempotent', () => {
   assert.doesNotMatch(migration, /\b(?:insert|update|delete)\s+into?\s+public\.(?:test_prices|financial_ledger|visits|patients)\b/i);
 });
 
+test('duplicate core parameter codes are deduplicated without losing source rows', () => {
+  assert.match(migration, /row_number\(\) over/i);
+  assert.match(migration, /deduplicated_duplicate_parameter_rows/);
+  assert.match(migration, /legacy_snapshot/);
+  assert.match(migration, /delete from public\.master_catalog_parameters/i);
+  assert.doesNotMatch(migration, /delete from public\.tests_catalog/i);
+});
+
 test('every central definition receives method/specimen guidance and a result parameter model', () => {
   assert.match(migration, /'specimen'/);
   assert.match(migration, /'method'/);
