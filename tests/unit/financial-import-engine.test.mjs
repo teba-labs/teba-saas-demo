@@ -141,5 +141,12 @@ assert.equal(allYears.summary.sheetCount,2);
 assert.equal(allYears.summary.periodStart,'2005-01-01');
 assert.equal(allYears.summary.periodEnd,'2026-11-01');
 assert.equal(allYears.records.length,6,'every supported sheet should be analyzed, not only the first sheet');
+const annualOnly=engine.analyzeFinancialRows({headers:['السنة','الإيرادات','المصروفات'],mapping:engine.suggestFinancialMapping(['السنة','الإيرادات','المصروفات']),rows:[['٢٠٠٥',120000,70000]]});
+assert.equal(annualOnly.ready,true,'year-only totals must be accepted without requiring a month column');
+assert.ok(annualOnly.records.every(row=>row.period_granularity==='year'));
+const annualReport=engine.buildGenericHistoricalReport(annualOnly.records);
+assert.equal(annualReport.monthly.length,0,'annual-only totals must not be shown as January values');
+assert.equal(annualReport.annual[0].year,'2005');
+assert.equal(annualReport.totals.profit,50000);
 
 console.log('PASS generic financial workbook import: wide and normalized layouts, date parsing, duplicates, P&L, test profitability and seasonal monthly plan');
