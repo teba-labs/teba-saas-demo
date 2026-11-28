@@ -613,7 +613,7 @@ async function loadHistoricalComparison(visitId, patient){
     patient.id?listHistoricalResults({tenantId:state.tenant.id,branchId:state.branch.id,patientId:patient.id,limit:200}):Promise.resolve([]),
     listHistoricalResults({tenantId:state.tenant.id,branchId:state.branch.id,search:patient.full_name||'',limit:200})
    ]);
-   const normalizeHistoricalName=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/[ىي]/g,'ي').replace(/\\s+/g,' ').trim();
+   const normalizeHistoricalName=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ').trim();
    rows=[...new Map([...linked,...unlinked.filter(row=>!row.patient_id&&normalizeHistoricalName(row.patient_name_snapshot)===normalizeHistoricalName(patient.full_name))].map(row=>[row.id,row])).values()].sort((a,b)=>String(b.result_date).localeCompare(String(a.result_date)));
    state.historicalPatientCache.set(cacheKey,rows);
   }
