@@ -96,4 +96,6 @@ test('historical results are opt-in in reception and results screens', async () 
   assert.match(testManifestMigration, /force row level security/i);
   const parameterManifestMigration = await readFile(new URL('../../supabase/migrations/20261128172111_historical_visit_parameter_manifest.sql', import.meta.url), 'utf8');
   assert.match(parameterManifestMigration, /missing_parameter_names/);
+  const timestampMigration = await readFile(new URL('../../supabase/migrations/20261128173306_historical_results_updated_at.sql', import.meta.url), 'utf8');
+  assert.match(timestampMigration, /add column if not exists updated_at/);
 });
