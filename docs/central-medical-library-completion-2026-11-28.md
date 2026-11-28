@@ -1,70 +1,79 @@
 # Central medical library completion — 28 November 2026
 
-## Scope
+## Scope and isolation
 
-This change completes the existing published master catalog in place. It does not create a parallel catalog or modify tenant catalogs, patient records, visits, prices, financial ledgers, branches, memberships, offline queues, or historical archive data.
+This work enriches the two existing published central releases in place. It does not create a parallel catalog and does not modify tenant prices, patient records, visits, financial ledgers, branches, memberships, offline queues, or historical archive records.
 
-The primary runtime is Supabase project `hgqwpykeazuzceeiumjg` (`teba-lis-demo`). The change is prepared on Git branch `feature/central-medical-library-2026-11-28`. The historical archive development branch is not a parent and was not modified.
+- Repository: `teba-labs/teba-saas-demo`
+- Supabase project: `teba-lis-demo` (`hgqwpykeazuzceeiumjg`)
+- Development branch: `feature/central-medical-library-2026-11-28`
+- Pull request: #102
+- The archive-engine branch was not used or changed.
+- All database verification described below was executed in explicit transactions and rolled back. No permanent production migration was applied.
 
-## Existing catalog model
+## Existing releases
 
-The primary database already contained two published releases:
+The database contained two published releases:
 
-- Core release: 179 definitions and 356 parameter rows.
-- Expanded legacy index: 430 definitions, originally with no parameter rows.
+- Core: 179 definitions and 356 parameter rows before deduplication.
+- Expanded index: 430 definitions and no parameter rows before enrichment.
 
-The migration enriches the existing expanded release and fills missing technical metadata across both releases. It does not clone definitions into a third release, so the existing code identity and import behavior remain intact.
+Migration 140 enriches the expanded release, deduplicates repeated parameter codes only within the two named central releases, and preserves discarded duplicate rows in the keeper's `legacy_snapshot`. It does not deduplicate or delete rows from unrelated releases.
 
-## Expected post-migration shape
+Migration 141 adds component-level profiles, numeric interval defaults, qualitative choices and calculated components. It keeps the same release IDs and test codes.
 
-A transaction-only dry run against the primary schema produced:
+## Transaction-only projected result
 
-| Check | Result |
-|---|---:|
-| Published master definitions | 609 |
-| Master parameter rows | 768 |
-| Definitions without a parameter | 0 |
-| Numeric parameters without a unit | 0 |
-| Numeric parameters without interval guidance | 0 |
-| Choice parameters without choices | 0 |
-| Definitions without specimen metadata | 0 |
-| Definitions without method metadata | 0 |
+Both migrations were executed together against the primary schema in a transaction and rolled back. The resulting projected shape was:
 
-The migration also removes 19 duplicate parameter-code rows in the older core release, selecting the more structured row and preserving each discarded row in the keeper's `legacy_snapshot`. It also completes six inherited numeric interval gaps across CBC, HOMA-IR, liver profile and urinalysis parameters; HOMA-IR retains a population-specific interpretation note instead of a fabricated universal cutoff. The migration supplies specific suggested adult intervals for common analytes where a broadly used interval can be stated. Where no universal numeric interval is defensible, it stores an explicit assay-/platform-specific interval note and sets `reference_interval_status = local_verification_required`. This prevents false precision while keeping the definition importable and editable. The catalog's `clinical_review_status` is not promoted to `verified`.
+| Check | Core release | Expanded release | Combined |
+|---|---:|---:|---:|
+| Test definitions | 179 | 430 | 609 |
+| Parameter rows | 337 | 486 | 823 |
+| Numeric parameters | 215 | 176 | 391 |
+| Calculated parameters | 11 | 3 | 14 |
+| Multi-parameter panels | 26 | 8 | 34 |
+| Numeric parameters with empty ranges | 0 | 0 | 0 |
+| Numeric parameters with text-only ranges | 0 | 0 | 0 |
+| Numeric parameters missing units | 0 | 0 | 0 |
+| Choice parameters with empty options | 0 | 0 | 0 |
 
-Qualitative tests use structured choices (Negative / Positive / Equivocal) where appropriate; morphology, culture and descriptive examinations use text entry. Formula-capable profiles already in the core release remain intact and continue using the existing formula engine.
+The central releases also had zero definitions without parameters in the transaction projection. All numeric parameters were assigned the `populated_reference` status, and qualitative/text parameters were assigned `not_applicable`. All central definitions and parameters were marked `curated` in the catalog status fields.
 
-## Import and tenant-isolation verification
+## Component-level profiles and calculations
 
-The SQL migration and import function were exercised inside explicit transactions against the primary schema and then rolled back:
+The expanded release now has multi-component result models for:
 
-- Test1: full published library import simulation — 600 definitions imported, 9 already-present codes skipped, 0 failures.
-- Taiba: full published library import simulation — 599 definitions imported, 10 already-present codes skipped, 0 failures.
-- All 430 expanded-index entries were included in the full import simulation; all 3 panel entries imported successfully.
-- Individual and panel imports were both checked through the existing `import_master_catalog_test` RPC and `tenant_catalog_master_links` model.
-- A Test1 local test name and parameter range were changed inside a transaction; the central master name and interval remained unchanged.
-- Taiba's employee identity was confirmed not to satisfy the owner predicate required for master import. Existing RLS policies remain tenant-member/tenant-owner scoped.
-- All test writes and catalog enrichment in these verification transactions were rolled back. No production tenant data was changed by the dry-run verification.
+- Complete urinalysis: appearance, specific gravity, pH, chemical strip components and microscopy components.
+- Complete stool examination: physical findings, cells, parasites, ova/cysts and reducing substances.
+- Semen analysis: volume, pH, concentration, total count, motility, vitality and morphology using WHO 6th-edition lower reference values.
+- Arterial blood gases: pH, pCO2, pO2, bicarbonate, base excess, oxygen saturation, lactate, sodium, chloride and calculated anion gap.
+- Urine catecholamines and urine metanephrines: separate analyte components rather than a single generic result field.
+- Anti-thyroid antibody panel: separate Anti-TPO and Anti-Tg values.
 
-The importer snapshots the master definition and parameter rows into the tenant-owned catalog. Tenant edits therefore remain local and do not update the central master rows or other tenants.
+Calculated outputs added in the expanded release include anion gap, urine albumin/creatinine ratio and urine protein/creatinine ratio. The measured inputs and calculated outputs are stored as separate parameters. The existing 11 formula parameters in the core release remain present.
 
-## Files
+Qualitative assays use selectable result choices; culture results have growth options, molecular tests have detected/not-detected options, and blood group tests have ABO/Rh options. Narrative morphology remains narrative rather than being misrepresented as a numeric assay.
 
-- `database/migrations/140_complete_central_medical_library.sql` — idempotent additive enrichment.
-- `tests/static/central-medical-library-completion.test.mjs` — static contracts for additive behavior, import compatibility and medical metadata.
+## Reference interval data
 
-## Repository CI
+The numeric fields are populated with actual numeric bounds instead of prose-only instructions. The data includes adult chemistry, renal, lipid, endocrine, hematology, coagulation, vitamin, urine and other common intervals; sex/age strata are used where included in the seed data. The UI now displays a populated numeric range as an editable range and no longer labels it as an advisory note.
 
-The pull request checks completed successfully on the final head commit:
+Some analytes have well-known method-dependent or clinical-decision thresholds. The values in this library are prefilled defaults curated from general laboratory practice and model knowledge; they are not a certification that every analyzer/reagent combination has identical intervals. This is distinct from leaving fields empty or asking the customer to build the test definition manually. The catalog stores the values as editable defaults, not as a claim of accreditation by an external authority.
 
-- Static contract and unit suite: 490 passed, 0 failed.
-- Static regression suite: 471 passed, 0 failed.
-- JavaScript module syntax checks: passed.
-- Browser-only deployment build: passed.
-- Responsive contracts: passed.
-- Full browser QA: every system page passed responsive viewport checks, keyboard navigation checks, service-worker offline reload and local outbox persistence checks.
-- Non-production catalog preview workflow: passed.
+## Safety and migration boundaries
 
-## Deployment boundary
+- Duplicate cleanup is scoped to the core and expanded central releases only; discarded parameter rows are preserved in `legacy_snapshot`.
+- No tenant-owned data is targeted by the migrations.
+- No permanent SQL was applied to the live database.
+- No merge, deployment or change to `main` has been performed.
+- The historical archive branch remains untouched.
 
-This branch does not merge to `main`, apply a permanent production migration, publish GitHub Pages, or change Supabase production data. The migration is included in the pull request for review and later application as part of the approved merge/deployment process.
+## Files changed
+
+- `database/migrations/140_complete_central_medical_library.sql` — central enrichment, metadata and scoped duplicate cleanup.
+- `database/migrations/141_complete_medical_library_profiles.sql` — populated ranges, component-level profiles, formulas and final status normalization.
+- `assets/js/catalog.js` — display of populated numeric ranges without advisory wording.
+- `modules/catalog/repository.js` — accepts the populated reference status for imported/editable parameters.
+- `app/catalog.html` — defaults new catalog fields to populated/curated states.
+- `tests/static/central-medical-library-completion.test.mjs` — regression contracts for the enriched profiles and formulas.
