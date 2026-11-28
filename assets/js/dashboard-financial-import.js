@@ -40,7 +40,7 @@ pendingWorkbookScan={...scan,fileName:file.name};
  $('ownerFinancialValidation').replaceChildren(report);
  return scan;
 }
-async function approveWholeWorkbookFromScan(){await importEntireWorkbook();if(pendingWorkbookApproval?.periods?.length)await approveEntireWorkbook();else if(pendingWorkbookApproval){pendingWorkbookApproval=null;await advanceQueuedImport();}}
+async function approveWholeWorkbookFromScan(){await importEntireWorkbook();if(pendingWorkbookApproval?.periods?.length||pendingWorkbookApproval?.annualYears?.length)await approveEntireWorkbook();else if(pendingWorkbookApproval){pendingWorkbookApproval=null;await advanceQueuedImport();}}
 async function importEntireWorkbook(){
  if(!pendingWorkbookScan||!file)throw new Error('افحص الملف بالكامل أولًا.');
  const scan=pendingWorkbookScan,branchId=$('ownerFinancialBranch')?.value||'';let importedSheets=0,importedRows=0;const batchIds=[];
@@ -57,7 +57,7 @@ async function importEntireWorkbook(){
  await refreshOwnerFinancialArchive();if(window.__refreshOwnerDashboard)await window.__refreshOwnerDashboard();
  const panel=element('div');panel.className='validationPanel';
  panel.innerHTML='<h3>اكتمل استيراد الملف</h3><p>تم استيراد '+importedRows+' صف عبر '+importedSheets+' شيت. الفترات: '+(periods[0]||'—')+' إلى '+(periods.at(-1)||'—')+'. البيانات معلقة ولن تدخل الداشبورد قبل الاعتماد.</p>';
- if(!periods.length)panel.append(element('p','لا توجد فترات مالية مؤرخة؛ قوائم الأسعار المستخرجة حُفظت مباشرة كمراجع غير شهرية.'));$('ownerFinancialValidation').append(panel);
+ if(!periods.length&&!annualYears.length)panel.append(element('p','لا توجد فترات مالية مؤرخة؛ قوائم الأسعار المستخرجة حُفظت مباشرة كمراجع غير شهرية.'));$('ownerFinancialValidation').append(panel);
  note('تم استيراد الشيتات المفهومة. راجع ملخص الفحص ثم اعتمد الملف كله.');
 }
 async function approveEntireWorkbook(){
