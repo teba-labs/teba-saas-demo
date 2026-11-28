@@ -108,6 +108,11 @@
                     <label for="patientDob">تاريخ الميلاد (اختياري)<input id="patientDob" type="date" autocomplete="bday"><small class="field-hint">يمكن تركه فارغًا؛ العمر ووحدته مطلوبان.</small></label>
                     <label for="patientSex">النوع <b>*</b><select id="patientSex" required><option value="" disabled selected>اختر النوع</option><option value="male">ذكر</option><option value="female">أنثى</option><option value="unknown">غير محدد</option></select></label>
                   </div>
+                  <section id="newPatientHistoricalSuggestions" class="historical-results-panel" hidden aria-live="polite">
+                    <h4>سجل تاريخي محتمل لهذا الاسم</h4>
+                    <p class="muted">راجع الاسم والعمر والتاريخ ونتائج التحاليل. لا يتم ربط أي سجل تلقائيًا؛ اختر فقط السجلات التي تأكدت أنها لنفس الشخص، وسيتم ربطها بعد حفظ المريض.</p>
+                    <div id="newPatientHistoricalList"></div>
+                  </section>
                   <div class="generated-fields"><label for="patientNumberPreview">كود المريض (تلقائي)<input id="patientNumberPreview" readonly tabindex="-1"></label><span class="generated-note">يُنشأ تلقائيًا عند الحفظ.</span></div>
                   <div class="actions"><button id="createPatient" class="button button-secondary" type="submit">حفظ المريض واختياره</button><button id="cancelNewPatient" class="button button-ghost" type="button">إلغاء</button></div>
                 </form>
