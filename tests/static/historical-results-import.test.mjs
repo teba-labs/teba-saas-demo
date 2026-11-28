@@ -41,7 +41,6 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(repository, /from\('historical_visit_tests'\)/);
   assert.match(repository, /missing_parameter_names/);
   assert.match(repository, /historical_visit_test_id/);
-  assert.match(display, /missing_parameters/);
   assert.match(importer, /missing_parameter_names:test\.missingParameterNames/);
   assert.match(importer, /testsSaved/);
   assert.match(importer, /const visits=await Promise\.all\(visitClassification\.visits/);
@@ -57,6 +56,7 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(importer, /row\.parameter_name/);
   const display = await readFile(new URL('../../modules/results/historical-display.js', import.meta.url), 'utf8');
   assert.match(display, /value\.reference_range/);
+  assert.match(display, /missing_parameters/);
   assert.match(importer, /confirm\(/);
   assert.match(importer, /source_sheet_name/);
   assert.doesNotMatch(repository, /from\('visits'\)\.insert/);
