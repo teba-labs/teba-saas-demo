@@ -149,7 +149,7 @@ export function analyzeFinancialRows({headers=[],rows=[],mapping=[],rowOffset=1}
   if(metric&&!outputs.length)issues.push({row:rowNumber,field:'amount',message:'وصف الحركة موجود لكن لا توجد قيمة أو كمية رقمية قابلة للتحليل'});
   for(const output of outputs){
    const record={period_date:period,period_granularity:periodGranularity,metric_key:output.metric_key,amount:output.amount,quantity:output.quantity,item_name:raw.item_name,category_name:raw.category_name||(rawMetric&&inferFinancialMetric(rawMetric)?rawMetric:null),branch_name:raw.branch_name,unit_cost:finite(raw.unit_cost),selling_price:finite(raw.selling_price),weight:finite(raw.weight),currency_code:raw.currency_code};
-   const fingerprint=JSON.stringify([record.period_date,normalize(record.metric_key),normalize(record.item_name),normalize(record.category_name),record.amount,record.quantity,record.unit_cost,record.selling_price,record.weight,normalize(record.currency_code),normalize(record.branch_name)]);
+   const fingerprint=JSON.stringify([record.period_date,record.period_granularity,normalize(record.metric_key),normalize(record.item_name),normalize(record.category_name),record.amount,record.quantity,record.unit_cost,record.selling_price,record.weight,normalize(record.currency_code),normalize(record.branch_name)]);
    const duplicate=seen.has(fingerprint);if(duplicate)duplicateRows++;else seen.set(fingerprint,rowNumber);
    records.push({...record,_rowNumber:rowNumber,_fingerprint:fingerprint,_duplicate:duplicate,_duplicateOf:duplicate?seen.get(fingerprint):null,_original:source});
   }
