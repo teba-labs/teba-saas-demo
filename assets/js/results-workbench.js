@@ -12,7 +12,7 @@ import { publishReportVersion, correctVisitResultWithFlag, recordLocalWorkCopyDe
 import { getLabAssetPublicUrl } from '../../modules/settings/assets-repository.js';
 import { listVisitAttachments, uploadVisitAttachment, createAttachmentDownloadUrl } from '../../modules/files/repository.js';
 import { listHistoricalResults } from '../../modules/migration/historical-results-repository.js';
-import { renderHistoricalResultValues } from '../../modules/results/historical-display.js';
+import { historicalResultEntries, renderHistoricalResultValues } from '../../modules/results/historical-display.js';
 import { listCultureResults, saveCultureIsolate, saveCultureSusceptibility } from '../../modules/results/culture-repository.js';
 
 const $ = (id) => document.getElementById(id);
@@ -633,6 +633,28 @@ async function loadHistoricalComparison(visitId, patient){
    const title=document.createElement('strong');title.textContent=row.test_name_snapshot+' · '+row.result_date;card.append(title);
    const match=document.createElement('small');match.textContent=current?'مطابقة كود التحليل أو اسمه مع تحليل الزيارة الحالية؛ راجع تفاصيل البارامترات والوحدة والمدى قبل المقارنة.':'نتيجة تاريخية لتحليل آخر — لا توجد مطابقة مؤكدة مع تحاليل الزيارة الحالية.';card.append(match);
    card.append(renderHistoricalResultValues(row.result_data));
+   if(current){
+    const currentSection=document.querySelector('.parameter[data-test-id="'+CSS.escape(current.id)+'"]');
+    const currentFields=[...(currentSection?.querySelectorAll('[data-param-code]')||[])];
+    const normalizeParameter=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ').trim();
+    const comparisons=historicalResultEntries(row.result_data).map(entry=>({entry,field:currentFields.find(field=>normalizeParameter(field.dataset.paramName)===normalizeParameter(entry.label)||normalizeParameter(field.dataset.paramCode)===normalizeParameter(entry.label))})).filter(item=>item.field);
+    if(comparisons.length){
+     const comparison=document.createElement('div');comparison.className='historical-parameter-comparison';
+     const heading=document.createElement('strong');heading.textContent='مقارنة البارامترات المطابقة مع إدخال الزيارة الحالية';comparison.append(heading);
+     for(const item of comparisons){
+      const line=document.createElement('div');line.className='historical-parameter-comparison-row';
+      const label=document.createElement('span');label.textContent=item.entry.label;
+      const oldValue=document.createElement('span');oldValue.textContent='السابق ('+row.result_date+'): '+item.entry.value;
+      const currentValue=document.createElement('span');
+      const updateCurrent=()=>{currentValue.textContent='الحالي: '+(String(item.field.value||'').trim()||'لم تُدخل بعد')+(item.field.dataset.unit?' '+item.field.dataset.unit:'');};
+      item.field.addEventListener('input',updateCurrent);item.field.addEventListener('change',updateCurrent);updateCurrent();
+      line.append(label,oldValue,currentValue);comparison.append(line);
+     }
+     card.append(comparison);
+    }else{
+     const note=document.createElement('small');note.textContent='تم التعرف على التحليل، لكن لم تتطابق أسماء/أكواد البارامترات حرفيًا؛ راجع تفاصيل النتيجة القديمة يدويًا دون دمج تلقائي.';card.append(note);
+    }
+   }
    if(row.patient_age_raw){const age=document.createElement('small');age.textContent='العمر وقت النتيجة: '+row.patient_age_raw+' '+(row.patient_age_unit||'');card.append(age);}
    host.append(card);
   }
