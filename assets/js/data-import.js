@@ -2,6 +2,7 @@ import {getCurrentSession,signInWithEmail} from '../../core/auth/session.js';
 import {loadMyTenantContext} from '../../core/tenant/context.js';
 import {inspectWorkbookFile,getEntityOptions,getEntityFields,suggestColumnMapping,analyzeArchiveSheet,analyzeArchiveRelationships,inspectLegacyDate} from '../../modules/migration/workbook-inspector.js';
 import {findHistoricalPatientCandidates,importHistoricalResults,listHistoricalImportTemplatesForBranch,saveHistoricalImportTemplate} from '../../modules/migration/historical-results-repository.js';
+import {classifyHistoricalVisits} from '../../modules/migration/historical-archive-engine.js';
 import {importNewCatalogTests} from '../../modules/migration/catalog-importer.js';
 import {importNewBasePrices} from '../../modules/migration/price-importer.js';
 import {listCatalog,saveCatalogTest,listCurrentBasePrices,addBasePriceIfMissing} from '../../modules/catalog/repository.js';
@@ -60,7 +61,7 @@ function renderSheet(){
   if(s.entityType==='patients')report.append(el('p','العمر الأصلي ووحدته محفوظان كما وردا في الملف؛ لا نحولهما إلى سنوات تلقائيًا.'));
   if(s.entityType==='visits')report.append(el('p','المدفوع التراكمي لا يتحول إلى دفعة جديدة. يجب مطابقته مع دفتر الحركة قبل أي استيراد.'));
   if(s.entityType==='test_results')report.append(el('p','هذه نتائج تشغيلية قديمة مرتبطة بمعرّفات زيارات؛ لا تُرحّل تلقائيًا ضمن مسار النتائج التاريخية.'));
-  if(s.entityType==='historical_results')report.append(el('p','النتائج التاريخية تُحفظ منفصلة عن الزيارات والفواتير. أعمدة البارامترات المتعددة يمكن ربطها جميعًا بالحقل «بارامتر نتيجة». لا يُحفظ ملف المصدر أو الصف الخام. مطابقة المريض اختيار يدوي فقط.'));
+  if(s.entityType==='historical_results')report.append(el('p','النتائج التاريخية تُحفظ منفصلة عن الزيارات والفواتير. أعمدة البارامترات المتعددة يمكن ربطها جميعًا بالحقل «بارامتر نتيجة». لا يُحفظ ملف المصدر أو الصف الخام. تعرض المعاينة الزيارات المكتملة والجزئية وغير المكتملة قبل اعتماد النتائج الموجودة فقط. مطابقة المريض اختيار يدوي فقط.'));
   report.append(el('h3','ملاحظات فحص الصفوف'));
   if(!s.analysis.issues.length)report.append(el('p','لم تظهر أخطاء من القواعد الحالية في هذه الورقة. هذا لا يعني اعتماد البيانات أو صلاحيتها للاستيراد.'));
   else {const list=el('ul');for(const issue of s.analysis.issues)list.append(el('li',`صف ${issue.rowNumber}: ${issue.message}`));report.append(list);if(s.analysis.issueCount>s.analysis.issues.length)report.append(el('small','تم إظهار أول '+s.analysis.issues.length+' ملاحظة فقط من أصل '+s.analysis.issueCount+'.'));}
@@ -116,6 +117,7 @@ async function prepareHistoricalSheet(sheet,button){
  const patientCol=mapping.filter(x=>x.fieldKey==='patient_name'),dateCol=mapping.filter(x=>x.fieldKey==='result_date');
  if(patientCol.length!==1||dateCol.length!==1)throw new Error('اربط اسم المريض وتاريخ النتيجة مرة واحدة لكل ورقة.');
  const analysis=analyzeArchiveSheet(sheet.rawRows,sheet.headerRowIndex,'historical_results',mapping);
+ const visitClassification=classifyHistoricalVisits(analysis.records);
  if(analysis.duplicateHeaders)throw new Error('توجد عناوين أعمدة مكررة في هذه الورقة؛ صححها أو اختر صف عناوين مختلفًا قبل الاعتماد حتى لا تختلط البارامترات.');
  const prepared=[],rejected=[],seenContent=new Set();
  for(const row of analysis.records){
@@ -134,7 +136,7 @@ async function prepareHistoricalSheet(sheet,button){
  if(!prepared.length)throw new Error('لا توجد صفوف صالحة. الصفوف المرفوضة: '+rejected.length);
  const root=$('sheetDetails'),panel=el('section');panel.className='validationPanel';panel.append(el('h3','مراجعة واعتماد النتائج التاريخية'));
  const stats=el('div');stats.className='validationStats';
- for(const [label,value] of [['صفوف مقبولة',prepared.length],['صفوف مرفوضة',rejected.length],['أسماء مرضى مختلفة',new Set(prepared.map(x=>x.patient_name_snapshot)).size]]){const item=el('div');item.append(el('small',label),el('b',value));stats.append(item);}panel.append(stats);
+ for(const [label,value] of [['زيارات مفهومة',visitClassification.counts.visits],['زيارات مكتملة',visitClassification.counts.complete],['زيارات جزئية',visitClassification.counts.partial],['زيارات بلا نتائج',visitClassification.counts.incomplete],['صفوف غير مؤكدة',visitClassification.counts.uncertain],['تحاليل مستخرجة',visitClassification.counts.tests],['نتائج موجودة',visitClassification.counts.results],['صفوف مكررة',visitClassification.counts.duplicates],['صفوف قابلة للترحيل',prepared.length],['صفوف مستبعدة',rejected.length],['أسماء مرضى مختلفة',new Set(prepared.map(x=>x.patient_name_snapshot)).size]]){const item=el('div');item.append(el('small',label),el('b',value));stats.append(item);}panel.append(stats);
  if(rejected.length){const list=el('ul');rejected.slice(0,30).forEach(x=>list.append(el('li','صف '+x.row+': '+x.reason)));panel.append(list);}
  const allNames=[...new Set(prepared.map(x=>x.patient_name_snapshot))],names=allNames.slice(0,100);state.patientLinks={};
  panel.append(el('p','مطابقة المرضى لا تتم تلقائيًا. راجع المرشحين حسب الاسم والعمر وتواريخ الزيارات السابقة، واختر المريض الصحيح أو اترك الاسم محفوظًا كنص تاريخي دون ربط.'));
@@ -156,7 +158,7 @@ async function prepareHistoricalSheet(sheet,button){
   approve.disabled=true;approve.textContent='جارٍ حفظ النتائج المنظمة…';
   try{
    const records=await Promise.all(prepared.map(async row=>{const patient_id=state.patientLinks[row.patient_name_snapshot]||null;const identity=String(row.patient_name_snapshot).normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ').trim()+'|'+String(row.patient_age_raw||'').trim();const source_record_key=await historicalRecordKey(identity,row.result_date,row.result_at,row.test_code,row.result_data);return {...row,patient_id,source_record_key};}));
-   const sheetSummary=[{sheet_name:sheet.name,rows_total:analysis.nonEmptyRows,rows_accepted:prepared.length,rows_rejected:rejected.length}];
+   const sheetSummary=[{sheet_name:sheet.name,rows_total:analysis.nonEmptyRows,rows_accepted:prepared.length,rows_rejected:rejected.length,visit_classification:visitClassification.counts}];
    const mappingSignature=await sheetMappingSignature(sheet);
    const result=await importHistoricalResults({tenantId:state.tenantId,branchId:state.branchId,userId:state.userId,file:state.file,fileSha256:state.result.sha256,sheetName:sheet.name,mappingSignature,mappingSnapshot:{sheet_name:sheet.name,column_mapping:mapping,mapping_signature:mappingSignature},sheetSummary,records});
    const signature=await sheetHeaderSignature(sheet.headers);await saveHistoricalImportTemplate({tenantId:state.tenantId,branchId:state.branchId,userId:state.userId,sheetName:sheet.name,headerSignature:signature,headers:sheet.headers,entityType:'historical_results',columnMapping:mapping});
