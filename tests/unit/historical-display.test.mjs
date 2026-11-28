@@ -56,3 +56,15 @@ test('empty mapped parameters are shown as missing rather than hidden', () => {
     { label: 'WBC', value: 'غير متوفر في المصدر' },
   ]);
 });
+
+test('missing vertical parameters are recovered from the historical visit manifest', () => {
+  const rows = historicalResultEntries({
+    format: 'legacy-historical-v2',
+    parameters: { Hb: { value: '12.1', unit: 'g/dL' } },
+    missing_parameters: ['WBC'],
+  });
+  assert.deepEqual(rows, [
+    { label: 'Hb', value: '12.1 g/dL' },
+    { label: 'WBC', value: 'غير متوفر في المصدر' },
+  ]);
+});
