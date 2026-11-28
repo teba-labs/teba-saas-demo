@@ -120,7 +120,7 @@ function renderSheet(){
 function stableHistoricalJson(value){if(Array.isArray(value))return value.map(stableHistoricalJson);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableHistoricalJson(value[key])]));return value;}
 function historicalRecordKey(patientKey,resultDate,resultAt,testCode,resultData){const normalized=[patientKey,resultDate,resultAt||'',testCode,JSON.stringify(stableHistoricalJson(resultData||{}))].join('|');return crypto.subtle.digest('SHA-256',new TextEncoder().encode(normalized)).then(bytes=>[...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join(''));}
 async function prepareHistoricalWorkbook(button){
- const resolved=resolveHistoricalWorkbookSheets(state.result?.sheets||[]);
+ const resolved=await resolveHistoricalWorkbookSheets(state.result?.sheets||[]);
  if(!resolved.ok)throw new Error(resolved.error+(resolved.missing?.length?' الأوراق المطلوبة: '+resolved.missing.join('، '):''));
  await prepareHistoricalSheet(resolved.sheet,button);
 }
