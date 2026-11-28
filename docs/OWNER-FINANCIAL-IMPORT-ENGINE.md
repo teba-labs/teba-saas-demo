@@ -39,7 +39,7 @@ Existing tables are reused:
 - `owner_dashboard_source_settings`
 - `owner_dashboard_month_approvals`
 
-Migrations `20261128154529_owner_financial_row_activation.sql` and `20261128161000_owner_financial_annual_period_protection.sql` are applied to the user's existing Supabase test project `teba-lis-demo` (`hgqwpykeazuzceeiumjg`). The activation RPC is SECURITY INVOKER, checks tenant-owner authorization, denies anon execution and grants execution to authenticated users. Existing tenant-owner RLS policies are retained.
+Migrations `20261128154529_owner_financial_row_activation.sql` and `20261128161303_owner_financial_annual_period_protection.sql` are applied to the user's existing Supabase test project `teba-lis-demo` (`hgqwpykeazuzceeiumjg`). The activation RPC is SECURITY INVOKER, checks tenant-owner authorization, denies anon execution and grants execution to authenticated users. Existing tenant-owner RLS policies are retained.
 
 ## Verification boundary
 The merged baseline's earlier static and responsive checks and a transactional cloud smoke test were reported as passing. Subsequent direct-to-main importer enhancements must pass the repository's automated checks and browser workflow before the complete upload-and-approval journey is considered verified. No claim of arbitrary-format 100% semantic understanding is made.
