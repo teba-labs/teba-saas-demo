@@ -40,7 +40,7 @@ export async function importHistoricalResults({
 } = {}) {
   need(tenantId, 'tenantId'); need(branchId, 'branchId'); need(userId, 'userId');
   need(file, 'file'); need(fileSha256, 'fileSha256'); need(sheetName, 'sheetName'); need(mappingSignature, 'mappingSignature');
-  if (!Array.isArray(records) || (!records.length && !Array.isArray(visits || [])?.length)) throw new Error('لا توجد زيارات أو نتائج تاريخية صالحة للاعتماد.');
+  if (!Array.isArray(records) || (!records.length && (!Array.isArray(visits) || !visits.length))) throw new Error('لا توجد زيارات أو نتائج تاريخية صالحة للاعتماد.');
   if (records.length > 100000) throw new Error('الورقة تتجاوز 100 ألف نتيجة في الدفعة الواحدة؛ قسّمها إلى أوراق أصغر.');
   const client = db();
   const { data: existing, error: lookupError } = await client.from('historical_import_batches')
