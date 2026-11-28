@@ -17,7 +17,8 @@ function unpackPayload(raw){
  if(topValue!==undefined){
   return {valid:true,rows:[{parameter_name:'',result_value:clean(topValue),unit:clean(payload.unit),reference_range:clean(payload.reference_range??payload.range)}]};
  }
- const nested=payload.parameters??payload.results;\n const source=nested&&typeof nested==='object'&&!Array.isArray(nested)?nested:payload;
+ const nested=payload.parameters??payload.results;
+ const source=nested&&typeof nested==='object'&&!Array.isArray(nested)?nested:payload;
  const ignored=new Set(['unit','units','reference_range','referenceRange','range','created_at','result_at','test_code','test_name','format','parameters']);
  const rows=[];
  for(const [name,item] of Object.entries(source)){
