@@ -17,7 +17,7 @@ function unpackPayload(raw){
  if(topValue!==undefined){
   return {valid:true,rows:[{parameter_name:'',result_value:clean(topValue),unit:clean(payload.unit),reference_range:clean(payload.reference_range??payload.range)}]};
  }
- const source=payload.parameters&&typeof payload.parameters==='object'&&!Array.isArray(payload.parameters)?payload.parameters:payload;
+ const nested=payload.parameters??payload.results;\n const source=nested&&typeof nested==='object'&&!Array.isArray(nested)?nested:payload;
  const ignored=new Set(['unit','units','reference_range','referenceRange','range','created_at','result_at','test_code','test_name','format','parameters']);
  const rows=[];
  for(const [name,item] of Object.entries(source)){
@@ -55,6 +55,7 @@ export function resolveHistoricalWorkbookSheets(sheets=[]){
   const composite=clean(row.visit_id)+'|'+key(row.test_code);
   const list=resultsByVisitCode.get(composite)||[];list.push(row);resultsByVisitCode.set(composite,list);
  }
+ for(const composite of resultsByVisitCode.keys()){if(!testsByVisitCode.has(composite)){issues.orphanResults++;if(issues.samples.length<30)issues.samples.push('نتيجة بلا تحليل زيارة مطابق: '+composite);}}
  const headers=['patient_name','patient_source_id','source_visit_id','result_date','test_name','test_code','result_value','parameter_name','unit','reference_range','result_at','source_sheet_name','source_row_number'];
  const fieldKeys=headers.slice();
  const rawRows=[headers];
