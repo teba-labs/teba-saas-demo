@@ -189,7 +189,7 @@ with target as (
 )
 insert into public.master_catalog_parameters(
  master_test_id,parameter_code,parameter_name,unit,value_type,decimal_places,reference_ranges,choices,
- display_order,is_required,is_active,result_source,unit_ucum,alternate_units,critical_ranges,
+ display_order,is_required,result_source,unit_ucum,alternate_units,critical_ranges,
  interpretation_rules,applicability,clinical_metadata,source_references,clinical_review_status,
  reference_interval_status,result_input_mode,result_config,display_rules
 )
@@ -218,7 +218,7 @@ select m.id,m.master_code,m.canonical_name,
    else jsonb_build_array(jsonb_build_object('text','Use the assay-specific reference interval from the current manufacturer insert and local method verification.','source','Mayo Clinic Laboratories / ARUP Test Directory; verify exact assay.'))
  end,
  case when m.input_mode='positive_negative' then jsonb_build_array('Negative','Positive','Equivocal') else '[]'::jsonb end,
- 0,true,true,'manual',null,'[]'::jsonb,'{}'::jsonb,'[]'::jsonb,'{}'::jsonb,
+ 0,true,'manual',null,'[]'::jsonb,'{}'::jsonb,'[]'::jsonb,'{}'::jsonb,
  jsonb_build_object('method_notes','See test definition for specimen and method. Record the analyzer/platform, reagent/kit and relevant quality-control status.','clinical_note','Library suggestion only; verify method-specific limits before patient reporting.'),
  jsonb_build_array(jsonb_build_object('title','Mayo Clinic Laboratories Test Catalog','organization','Mayo Clinic Laboratories','url','https://www.mayocliniclabs.com/test-catalog/'),jsonb_build_object('title','ARUP Test Directory','organization','ARUP Laboratories','url','https://ltd.aruplab.com/')),
  'needs_review',
