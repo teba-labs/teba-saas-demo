@@ -297,7 +297,7 @@ select t.id,c.code,c.name,c.unit,c.kind,
  case when c.kind='numeric' then jsonb_build_array(jsonb_build_object('lower',c.lo,'upper',c.hi,'unit',c.unit)) else '[]'::jsonb end,
  c.opts,c.ord,true,'manual',jsonb_build_object('section','Stool examination'),'curated',
  case when c.kind='numeric' then 'populated_reference' else 'not_applicable' end,
- case when c.kind='numeric' then 'numeric_decimal' else c.kind end
+ case when c.kind='numeric' then 'numeric_decimal' when c.kind='choice' then 'single_choice' else c.kind end
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join components c
 where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='STOOL'
 and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=c.code);
