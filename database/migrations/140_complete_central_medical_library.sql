@@ -145,7 +145,7 @@ with ranges(master_code,unit,low,high,unit_ucum) as (
  ('PROGESTERONE','ng/mL',0.1,1.5,'ng/mL'),('CORTISOL_AM','ug/dL',5,25,'ug/dL'),('CORTISOL_PM','ug/dL',2,14,'ug/dL'),
  ('PSA_TOTAL','ng/mL',0,4,'ng/mL'),('PSA','ng/mL',0,4,'ng/mL'),('CEA','ng/mL',0,5,'ng/mL'),('CA125','U/mL',0,35,'U/mL'),('CA_125','U/mL',0,35,'U/mL'),('CA19_9','U/mL',0,37,'U/mL'),('CA_19_9','U/mL',0,37,'U/mL'),('CA15_3','U/mL',0,30,'U/mL'),('CA_15_3','U/mL',0,30,'U/mL'),
  ('ESR','mm/hr',0,20,'mm/h'),('HB','g/dL',12,17.5,'g/dL'),('HGB','g/dL',12,17.5,'g/dL'),('HCT','%',36,52,'%'),('PLT','10^3/uL',150,450,'10*3/uL'),('WBC','10^3/uL',4,11,'10*3/uL'),
- ('URINE_SG','',1.005,1.030,''),('URINE_PH','',4.5,8.0,''),('PH_URINE','',4.5,8.0,''),('PH_STOOL','',6.0,7.5,''),
+ ('URINE_SG','specific gravity',1.005,1.030,'1'),('URINE_PH','pH',4.5,8.0,'1'),('PH_URINE','pH',4.5,8.0,'1'),('PH_STOOL','pH',6.0,7.5,'1'),
  ('CRP','mg/L',0,5,'mg/L'),('HS_CRP','mg/L',0,3,'mg/L'),('ASOT','IU/mL',0,200,'[IU]/mL'),('RF','IU/mL',0,14,'[IU]/mL')
 ), expanded as (
   select t.id,t.master_code,r.unit,r.low,r.high,r.unit_ucum
