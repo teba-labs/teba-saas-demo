@@ -32,7 +32,62 @@ begin
          description = 'Expanded central medical library. Definitions are enriched with specimen, method, preparation, reporting and source metadata; every entry has an editable result parameter. Suggested intervals remain explicitly marked for local method verification and are not clinical approval.'
    where id = v_release_id;
 end
-$$;
+$;
+
+-- Some older core profiles contain duplicate parameter codes. Keep the most
+-- structured row (choices, age/sex intervals, populated units and display order),
+-- preserve every discarded source row in the keeper's legacy_snapshot, then remove
+-- only duplicate rows from the central master parameter table. Tenant snapshots
+-- and imported local parameters are not touched.
+with ranked as (
+  select p.*,
+         row_number() over (
+           partition by p.master_test_id,p.parameter_code
+           order by
+             case when p.value_type='choice' and jsonb_array_length(coalesce(p.choices,'[]'::jsonb))>0 then 1 else 0 end desc,
+             case when exists (
+               select 1 from jsonb_array_elements(coalesce(p.reference_ranges,'[]'::jsonb)) rr
+                where rr ? 'sex' or rr ? 'age' or rr ? 'age_from' or rr ? 'age_to'
+             ) then 1 else 0 end desc,
+             case when nullif(p.unit,'') is not null then 1 else 0 end desc,
+             case when p.display_order is not null then 1 else 0 end desc,
+             p.id
+         ) as rn
+    from public.master_catalog_parameters p
+), duplicate_payloads as (
+  select master_test_id,parameter_code,jsonb_agg(to_jsonb(r) order by r.id) as rows
+    from ranked r
+   where rn>1
+   group by master_test_id,parameter_code
+), keepers as (
+  select id,master_test_id,parameter_code from ranked where rn=1
+)
+update public.master_catalog_parameters keeper
+   set legacy_snapshot = coalesce(keeper.legacy_snapshot,'{}'::jsonb)
+       || jsonb_build_object('deduplicated_duplicate_parameter_rows',d.rows)
+  from keepers k
+  join duplicate_payloads d on d.master_test_id=k.master_test_id and d.parameter_code=k.parameter_code
+ where keeper.id=k.id;
+
+with ranked as (
+  select p.id,
+         row_number() over (
+           partition by p.master_test_id,p.parameter_code
+           order by
+             case when p.value_type='choice' and jsonb_array_length(coalesce(p.choices,'[]'::jsonb))>0 then 1 else 0 end desc,
+             case when exists (
+               select 1 from jsonb_array_elements(coalesce(p.reference_ranges,'[]'::jsonb)) rr
+                where rr ? 'sex' or rr ? 'age' or rr ? 'age_from' or rr ? 'age_to'
+             ) then 1 else 0 end desc,
+             case when nullif(p.unit,'') is not null then 1 else 0 end desc,
+             case when p.display_order is not null then 1 else 0 end desc,
+             p.id
+         ) as rn
+    from public.master_catalog_parameters p
+)
+delete from public.master_catalog_parameters p
+ using ranked r
+ where p.id=r.id and r.rn>1;
 
 -- Add a consistent technical definition to every legacy name-index record while
 -- preserving the original legacy snapshot, names and any previously supplied fields.
