@@ -10,7 +10,7 @@ const makeSheets=({payload='{"Hb":{"value":"12.5","unit":"g/dL","reference_range
 ];
 
 test('joins patient, visit, visit test and structured JSON parameters only through exact source IDs',()=>{
- const result=resolveHistoricalWorkbookSheets(makeSheets());
+ const result=await resolveHistoricalWorkbookSheets(makeSheets());
  assert.equal(result.ok,true);
  assert.equal(result.summary.includedVisits,1);
  assert.equal(result.summary.includedTests,1);
