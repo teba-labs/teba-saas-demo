@@ -33,6 +33,10 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.doesNotMatch(repository, /storage\.from\('tenant-backups'\)/);
   assert.match(repository, /storage_path: null/);
   assert.match(repository, /sourceStored: false/);
+  assert.match(repository, /from\('historical_visits'\)/);
+  assert.match(repository, /historical_visit_id: visitIds\.get/);
+  assert.match(importer, /const visits=await Promise\.all\(visitClassification\.visits/);
+  assert.match(importer, /!prepared\.length&&!visitClassification\.visits\.length/);
   assert.match(repository, /records.length > 100000/);
   assert.match(repository, /onProgress\?\.\(/);
   assert.match(importer, /progress.processed.toLocaleString/);
