@@ -319,7 +319,8 @@ where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' a
 with components(code,name,unit,lo,hi,ord) as (values
  ('ABG_PCO2','pCO2','mmHg',35,45,1),('ABG_PO2','pO2','mmHg',80,100,2),
  ('ABG_HCO3','HCO3','mmol/L',22,26,3),('ABG_BASE_EXCESS','Base excess','mmol/L',-2,2,4),
- ('ABG_SAO2','Oxygen saturation','%',95,100,5),('ABG_LACTATE','Lactate','mmol/L',0.5,2.2,6)
+ ('ABG_SAO2','Oxygen saturation','%',95,100,5),('ABG_LACTATE','Lactate','mmol/L',0.5,2.2,6),
+ ('ABG_NA','Sodium','mmol/L',135,145,7),('ABG_CL','Chloride','mmol/L',98,107,8)
 )
 insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
 select t.id,c.code,c.name,c.unit,'numeric',jsonb_build_array(jsonb_build_object('lower',c.lo,'upper',c.hi,'unit',c.unit,'population','Adult arterial sample, room air, sea level')),
@@ -330,7 +331,7 @@ and not exists(select 1 from public.master_catalog_parameters p where p.master_t
 
 -- Formula-based derived parameters; all references resolve to parameter codes in the same profile.
 with formulas(test_code,code,name,unit,expression,ord) as (values
- ('ABG','ABG_ANION_GAP','Anion gap','mmol/L','ABG_NA-(ABG_CL+ABG_HCO3)',7),
+ ('ABG','ABG_ANION_GAP','Anion gap','mmol/L','ABG_NA-(ABG_CL+ABG_HCO3)',9)
 )
 insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,formula_expression,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
 select t.id,f.code,f.name,f.unit,'numeric',jsonb_build_array(jsonb_build_object('lower',8,'upper',16,'unit',f.unit)),'[]'::jsonb,f.ord,false,'calculated',f.expression,
