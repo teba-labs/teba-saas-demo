@@ -33,6 +33,9 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.doesNotMatch(repository, /storage\.from\('tenant-backups'\)/);
   assert.match(repository, /storage_path: null/);
   assert.match(repository, /sourceStored: false/);
+  assert.match(repository, /records.length > 100000/);
+  assert.match(repository, /onProgress\?\.\(/);
+  assert.match(importer, /progress.processed.toLocaleString/);
   assert.match(importer, /legacy-historical-v2/);
   assert.match(importer, /confirm\(/);
   assert.match(importer, /source_sheet_name/);
