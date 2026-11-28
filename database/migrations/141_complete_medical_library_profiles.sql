@@ -353,8 +353,8 @@ and not exists(select 1 from public.master_catalog_parameters p where p.master_t
 with formulas(test_code,code,name,unit,expression,ord) as (values
  ('ABG','ABG_ANION_GAP','Anion gap','mmol/L','ABG_NA-(ABG_CL+ABG_HCO3)',9)
 )
-insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,formula_expression,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
-select t.id,f.code,f.name,f.unit,'numeric',jsonb_build_array(jsonb_build_object('lower',8,'upper',16,'unit',f.unit)),'[]'::jsonb,f.ord,false,'calculated',f.expression,
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,formula,formula_expression,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
+select t.id,f.code,f.name,f.unit,'numeric',jsonb_build_array(jsonb_build_object('lower',8,'upper',16,'unit',f.unit)),'[]'::jsonb,f.ord,false,'calculated',f.expression,f.expression,
  jsonb_build_object('formula','Calculated from the named measured parameters; check input units before calculation.'),
  'curated','not_applicable','numeric_decimal'
 from formulas f join public.master_catalog_tests t on t.master_code=f.test_code
@@ -433,10 +433,10 @@ select t.id,'UACR_CREATININE','Urine creatinine','g/L','numeric','[]'::jsonb,'[]
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='ALB_CREAT'
 and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code='UACR_CREATININE');
-insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,formula_expression,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,formula,formula_expression,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
 select t.id,'UACR_RATIO','Albumin/creatinine ratio','mg/g','numeric',
  jsonb_build_array(jsonb_build_object('lower',0,'upper',30,'unit','mg/g')),'[]'::jsonb,2,false,'calculated',
- 'UACR_ALBUMIN/UACR_CREATININE',
+ 'UACR_ALBUMIN/UACR_CREATININE','UACR_ALBUMIN/UACR_CREATININE',
  jsonb_build_object('formula','Urine albumin (mg/L) divided by urine creatinine (g/L). KDIGO A1 category is below 30 mg/g.'),
  'curated','populated_reference','numeric_decimal'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
@@ -455,10 +455,10 @@ select t.id,'UPCR_CREATININE','Urine creatinine','g/L','numeric','[]'::jsonb,'[]
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='PROTEIN_CREAT'
 and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code='UPCR_CREATININE');
-insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,formula_expression,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,formula,formula_expression,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
 select t.id,'UPCR_RATIO','Protein/creatinine ratio','mg/g','numeric',
  jsonb_build_array(jsonb_build_object('lower',0,'upper',200,'unit','mg/g')),'[]'::jsonb,2,false,'calculated',
- 'UPCR_PROTEIN/UPCR_CREATININE',
+ 'UPCR_PROTEIN/UPCR_CREATININE','UPCR_PROTEIN/UPCR_CREATININE',
  jsonb_build_object('formula','Urine protein (mg/L) divided by urine creatinine (g/L).'),
  'curated','populated_reference','numeric_decimal'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
