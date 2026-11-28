@@ -8,17 +8,26 @@ export function classifyHistoricalVisits(records=[]){
     const test=String(row?.test_code||row?.test_name||'').trim();
     if(!name||!date||!test){uncertainRows++;continue;}
     const key=normalizeName(name)+'|'+date;
-    const group=groups.get(key)||{patientName:name,visitDate:date,tests:[],_seen:new Set()};
+    const group=groups.get(key)||{patientName:name,visitDate:date,tests:new Map(),_seen:new Set()};
     const signature=normalizeName(test)+'|'+normalizeName(row?.parameter_name||'')+'|'+JSON.stringify(row?.parameter_columns||{})+'|'+String(row?.result_value??'').trim()+'|'+String(row?.unit??'')+'|'+String(row?.reference_range??'');
     if(group._seen.has(signature)){duplicateRows++;continue;}
     group._seen.add(signature);
-    group.tests.push({testName:String(row?.test_name||row?.test_code||'تحليل غير مسمى'),hasResult:hasResult(row),rowNumber:row?._rowNumber??null});
+    const testKey=normalizeName(test);
+    const testRecord=group.tests.get(testKey)||{testName:String(row?.test_name||row?.test_code||'تحليل غير مسمى'),hasResult:false,parameterCount:0,resultsCount:0,rows:[]};
+    const parameterCount=String(row?.parameter_name||'').trim()?1:Object.keys(row?.parameter_columns||{}).length||1;
+    const resultCount=hasResult(row)?(Object.keys(row?.parameter_columns||{}).length||1):0;
+    testRecord.parameterCount+=parameterCount;
+    testRecord.resultsCount+=resultCount;
+    testRecord.hasResult=testRecord.hasResult||hasResult(row);
+    testRecord.rows.push(row?._rowNumber??null);
+    group.tests.set(testKey,testRecord);
     groups.set(key,group);
   }
   const visits=[...groups.values()].map(group=>{
-    const total=group.tests.length,withResults=group.tests.filter(test=>test.hasResult).length;
-    const status=withResults===0?'incomplete':withResults<total?'partial':'complete';
-    return {patientName:group.patientName,visitDate:group.visitDate,totalTests:total,testsWithResults:withResults,missingResults:total-withResults,status,tests:group.tests};
+    const tests=[...group.tests.values()],total=tests.length,withResults=tests.filter(test=>test.hasResult).length;
+    const missingResults=tests.reduce((n,test)=>n+Math.max(0,test.parameterCount-test.resultsCount),0);
+    const status=withResults===0?'incomplete':withResults<total||missingResults>0?'partial':'complete';
+    return {patientName:group.patientName,visitDate:group.visitDate,totalTests:total,testsWithResults:withResults,missingResults,status,tests};
   }).sort((a,b)=>a.visitDate.localeCompare(b.visitDate)||a.patientName.localeCompare(b.patientName,'ar'));
-  return {visits,counts:{visits:visits.length,complete:visits.filter(x=>x.status==='complete').length,partial:visits.filter(x=>x.status==='partial').length,incomplete:visits.filter(x=>x.status==='incomplete').length,uncertain:uncertainRows,duplicates:duplicateRows,tests:visits.reduce((n,x)=>n+x.totalTests,0),results:visits.reduce((n,x)=>n+x.testsWithResults,0)}};
+  return {visits,counts:{visits:visits.length,complete:visits.filter(x=>x.status==='complete').length,partial:visits.filter(x=>x.status==='partial').length,incomplete:visits.filter(x=>x.status==='incomplete').length,uncertain:uncertainRows,duplicates:duplicateRows,tests:visits.reduce((n,x)=>n+x.totalTests,0),results:visits.reduce((n,x)=>n+x.tests.reduce((m,t)=>m+t.resultsCount,0),0)}};
 }
