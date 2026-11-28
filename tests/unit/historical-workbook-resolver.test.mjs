@@ -31,7 +31,7 @@ test('joins patient, visit, visit test and structured JSON parameters only throu
 });
 
 test('preserves visits and tests with no result as explicit blank result rows',()=>{
- const result=resolveHistoricalWorkbookSheets(makeSheets({includeResults:false}));
+ const result=await resolveHistoricalWorkbookSheets(makeSheets({includeResults:false}));
  assert.equal(result.summary.includedVisits,1);
  assert.equal(result.summary.includedTests,1);
  assert.equal(result.summary.missingResultTests,1);
@@ -43,7 +43,7 @@ test('does not guess when patient identifiers are duplicated or references are o
  const sheets=makeSheets();
  sheets[0].analysis.records.push({source_id:'P-1',name:'Different Synthetic Patient'});
  sheets[1].analysis.records[0].patient_id='P-MISSING';
- const result=resolveHistoricalWorkbookSheets(sheets);
+ const result=await resolveHistoricalWorkbookSheets(sheets);
  assert.equal(result.summary.includedVisits,0);
  assert.ok(result.issues.ambiguousIds>0);
  assert.ok(result.issues.orphanVisits>0);
@@ -51,7 +51,7 @@ test('does not guess when patient identifiers are duplicated or references are o
 });
 
 test('rejects malformed result payloads without persisting raw JSON',()=>{
- const result=resolveHistoricalWorkbookSheets(makeSheets({payload:'{broken'}));
+ const result=await resolveHistoricalWorkbookSheets(makeSheets({payload:'{broken'}));
  assert.equal(result.issues.invalidPayloads,1);
  assert.equal(result.summary.parsedResultRows,0);
  assert.equal(result.sheet.rawRows.length,2);
@@ -59,7 +59,7 @@ test('rejects malformed result payloads without persisting raw JSON',()=>{
 });
 
 test('requires all related sheets before attempting a cross-sheet archive join',()=>{
- const result=resolveHistoricalWorkbookSheets(makeSheets().slice(0,3));
+ const result=await resolveHistoricalWorkbookSheets(makeSheets().slice(0,3));
  assert.equal(result.ok,false);
  assert.ok(result.missing.includes('test_results'));
 });
