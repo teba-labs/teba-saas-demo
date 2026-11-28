@@ -34,7 +34,7 @@ test('numeric parameters receive numeric intervals and qualitative parameters re
   assert.match(migration141, /reference_interval_status='populated_reference'/);
   assert.match(migration141, /tests_catalog_clinical_review_status_check/);
   assert.match(migration141, /test_parameters_reference_interval_status_check/);
-  assert.match(migration141, /test_parameters_result_input_mode_check/);
+  assert.match(migration141, /'single_choice'/);
   assert.doesNotMatch(migration141, /result_input_mode='choice'/);
   assert.match(migration141, /clinical_review_status='curated'/);
   assert.match(migration141, /jsonb_build_array\(jsonb_build_object\('lower'/);
