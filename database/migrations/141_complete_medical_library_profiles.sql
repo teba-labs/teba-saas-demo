@@ -384,6 +384,26 @@ from public.master_catalog_tests t join public.master_catalog_releases r on r.id
 where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
 and p.parameter_code in ('SE_PH','ST_PH','UA_PH','UA_SPECIFIC_GRAVITY');
 
+
+-- Plasma catecholamines are reported as separate analytes.
+update public.master_catalog_parameters p
+set parameter_code='PLASMA_EPINEPHRINE',parameter_name='Epinephrine',unit='pg/mL',value_type='numeric',
+ reference_ranges=jsonb_build_array(jsonb_build_object('lower',0,'upper',100,'unit','pg/mL')),
+ result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
+and t.master_code='CATECHOLAMINES' and p.parameter_code='CATECHOLAMINES';
+with parts(code,name,unit,lo,hi,ord) as (values
+ ('PLASMA_NOREPINEPHRINE','Norepinephrine','pg/mL',70,750,1),
+ ('PLASMA_DOPAMINE','Dopamine','pg/mL',0,30,2)
+)
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
+select t.id,x.code,x.name,x.unit,'numeric',jsonb_build_array(jsonb_build_object('lower',x.lo,'upper',x.hi,'unit',x.unit)),'[]'::jsonb,x.ord,true,'manual',
+ jsonb_build_object('section','Plasma catecholamines'),'curated','populated_reference','numeric_decimal'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join parts x
+where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='CATECHOLAMINES'
+and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=x.code);
+
 -- Urinary catecholamines and metanephrines are multi-analyte profiles.
 update public.master_catalog_tests set test_kind='panel'
 where master_code in ('URINE_CATECHOL','METANEPHRINES','CATECHOLAMINES')
