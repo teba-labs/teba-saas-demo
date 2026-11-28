@@ -122,7 +122,7 @@ update public.master_catalog_parameters p
 set value_type='choice', result_input_mode='positive_negative',
     choices=case
       when t.master_code like '%PCR%' or t.master_code in ('CHR_Y','BCR_ABL','JAK2','MTHFR','FACTOR_II_MUT','FACTOR_V_LEIDEN','PROTHROMBIN_MUT','AZF','BRCA_1','BRCA_2','MLPA_SMA','HLA_B27','HLA_B51','FMF') then jsonb_build_array('Not detected','Detected','Invalid')
-      when t.master_code like '%C_S%' or t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S') then jsonb_build_array('No growth','Growth detected','Mixed growth','Contaminated')
+      when t.master_code like '%C_S%' or t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S','BLD_CULT','CSF_CULT','EAR_CULT','EYE_CULT','FUNG_CULT','SEM_CULT','SPT_CULT','STL_CULT','THR_CULT','WND_CULT') then jsonb_build_array('No growth','Growth detected','Mixed growth','Contaminated')
       when t.master_code in ('ABO') then jsonb_build_array('A','B','AB','O')
       when t.master_code in ('RH') then jsonb_build_array('Positive','Negative')
       when t.master_code in ('COOMBS_DIRECT','COOMBS_INDIRECT','COLD_AGGLUTININS','ANA_IF','ANCA_C','ANCA_P','ANTI_DNA','ANTI_DNASE_B','ANTI_GAD','ANTI_JO1','ANTI_LA','ANTI_MCV','ANTI_MUSK','ANTI_RH','ANTI_RO','ANTI_SCL70','ANTI_SM','ANTI_U1_RNP','APA','ASA_CERVICAL','ASCA_IGA','ASCA_IGG','ASMA','CENTROMERE','CHLAMYDIA_AG','CHLAMYDIA_IGG','CHLAMYDIA_IGM','EBV_EBNA','EBV_EBNA_IGM','EBV_VCA','EBV_VCA_IGM','EMA','ENTAMOEBA','FASCIOLA','FILARIA','GALACTOMANNAN','GIARDIA','GLIADIN_IGA','GLIADIN_IGG','H_PYLORI_ABS','H_PYLORI_AG','H_PYLORI_IGA','H_PYLORI_IGM','HBS_ABS','HBS_AG','HBS_ELISA','HBC_IGG','HBC_IGM','HBE_ABS','HBE_AGS','HCV_ELISA','HCV_IGM','HEV_AB','HIV_ELISA','HSV_I_IGG','HSV_I_IGM','HSV_II_IGG','HSV_II_IGM','HYDATID','ICA','IGE_MILK','IHA','LKM','MONOSPOT','PARVOVIRUS_IGG','PARVOVIRUS_IGM','ROTAVIRUS','RPR','RUBELLA_IGG','RUBELLA_IGM','SYPHILIS_AB','TB_GOLD','TOXOCARA','TOXOPLASMA_IGG','TOXOPLASMA_IGM','TPHA','TTG_IGA','TTG_IGG','VARICELLA_IGG','VARICELLA_IGM','VDRL','WIDAL') then jsonb_build_array('Negative','Positive','Equivocal')
@@ -550,7 +550,7 @@ and p.parameter_code in ('PDW','RDW_SD','HOMA1_IR','LDL_C','NON_HDL_C','TOTAL_CH
 -- semiquantitative burden, susceptibility and interpretive comment.
 update public.master_catalog_tests
 set test_kind='panel'
-where master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S')
+where master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S','BLD_CULT','CSF_CULT','EAR_CULT','EYE_CULT','FUNG_CULT','SEM_CULT','SPT_CULT','STL_CULT','THR_CULT','WND_CULT')
 and release_id in (select id from public.master_catalog_releases where version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1'));
 
 update public.master_catalog_parameters p
@@ -561,7 +561,7 @@ set parameter_code='CULTURE_GROWTH',parameter_name='Growth status',
     reference_interval_status='not_applicable'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where p.master_test_id=t.id and r.version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1')
-and t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S')
+and t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S','BLD_CULT','CSF_CULT','EAR_CULT','EYE_CULT','FUNG_CULT','SEM_CULT','SPT_CULT','STL_CULT','THR_CULT','WND_CULT')
 and p.parameter_code=t.master_code;
 
 with culture_parts(code,name,kind,options,ord) as (values
@@ -576,7 +576,7 @@ select t.id,c.code,c.name,'',c.kind,'[]'::jsonb,c.options,c.ord,false,'manual',
  'curated','not_applicable','text'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join culture_parts c
 where r.version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1')
-and t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S')
+and t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S','BLD_CULT','CSF_CULT','EAR_CULT','EYE_CULT','FUNG_CULT','SEM_CULT','SPT_CULT','STL_CULT','THR_CULT','WND_CULT')
 and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=c.code);
 
 -- Platelet function testing is a profile with separate closure-time outputs.
