@@ -147,7 +147,7 @@ export function analyzeFinancialRows({headers=[],rows=[],mapping=[],rowOffset=1}
   if(priceOnly)outputs.push({metric_key:'test_price',amount:null,quantity:null});
   if(metric&&!outputs.length)issues.push({row:rowNumber,field:'amount',message:'وصف الحركة موجود لكن لا توجد قيمة أو كمية رقمية قابلة للتحليل'});
   for(const output of outputs){
-   const record={period_date:period,metric_key:output.metric_key,amount:output.amount,quantity:output.quantity,item_name:raw.item_name,category_name:raw.category_name,branch_name:raw.branch_name,unit_cost:finite(raw.unit_cost),selling_price:finite(raw.selling_price),weight:finite(raw.weight),currency_code:raw.currency_code};
+   const record={period_date:period,metric_key:output.metric_key,amount:output.amount,quantity:output.quantity,item_name:raw.item_name,category_name:raw.category_name||(rawMetric&&inferFinancialMetric(rawMetric)?rawMetric:null),branch_name:raw.branch_name,unit_cost:finite(raw.unit_cost),selling_price:finite(raw.selling_price),weight:finite(raw.weight),currency_code:raw.currency_code};
    const fingerprint=JSON.stringify([record.period_date,normalize(record.metric_key),normalize(record.item_name),normalize(record.category_name),record.amount,record.quantity,record.unit_cost,record.selling_price,record.weight,normalize(record.currency_code),normalize(record.branch_name)]);
    const duplicate=seen.has(fingerprint);if(duplicate)duplicateRows++;else seen.set(fingerprint,rowNumber);
    records.push({...record,_rowNumber:rowNumber,_fingerprint:fingerprint,_duplicate:duplicate,_duplicateOf:duplicate?seen.get(fingerprint):null,_original:source});
@@ -175,9 +175,9 @@ export function buildGenericHistoricalReport(rows,{from=null,to=null,branchId=nu
  for(const r of selected){if(metricClass(r.metric_key)==='price'&&r.item_name){priceMap.set(normalize(r.item_name),{unitCost:r.unit_cost,sellingPrice:r.selling_price,weight:r.weight??1});}}
  for(const r of selected){
   const cls=metricClass(r.metric_key);if(cls==='price')continue;
-  const amount=Number(r.amount||0),qty=Number(r.quantity||0),month=String(r.period_date||'').slice(0,7);
-  totals[cls]=(totals[cls]||0)+(cls==='cases'||cls==='tests'?qty:amount);
-  if(month){const m=monthly.get(month)||{month,revenue:0,collections:0,expenses:0,cases:0,discounts:0,tests:0};if(cls==='revenue')m.revenue+=amount;if(cls==='collections')m.collections+=amount;if(cls==='expenses'||cls==='payroll')m.expenses+=amount;if(cls==='cases')m.cases+=qty||amount;if(cls==='discounts')m.discounts+=amount;if(cls==='tests')m.tests+=qty||1;monthly.set(month,m);}
+  const amount=Number(r.amount||0),metricAmount=cls==='expenses'||cls==='payroll'||cls==='discounts'?Math.abs(amount):amount,qty=Number(r.quantity||0),month=String(r.period_date||'').slice(0,7);
+  totals[cls]=(totals[cls]||0)+(cls==='cases'||cls==='tests'?qty:metricAmount);
+  if(month){const m=monthly.get(month)||{month,revenue:0,collections:0,expenses:0,cases:0,discounts:0,tests:0};if(cls==='revenue')m.revenue+=amount;if(cls==='collections')m.collections+=amount;if(cls==='expenses'||cls==='payroll')m.expenses+=metricAmount;if(cls==='cases')m.cases+=qty||amount;if(cls==='discounts')m.discounts+=amount;if(cls==='tests')m.tests+=qty||1;monthly.set(month,m);}
   if(r.item_name){const price=priceMap.get(normalize(r.item_name))||{},item=items.get(normalize(r.item_name))||{name:r.item_name,count:0,revenue:0,cost:0,weightPoints:0,unitCost:0,sellingPrice:0};
    const count=qty||1,unitSell=r.selling_price??price.sellingPrice,unitCost=r.unit_cost??price.unitCost,weight=r.weight??price.weight??1;
    item.count+=count;item.revenue+=unitSell!==null&&unitSell!==undefined?Number(unitSell)*count:amount;item.cost+=unitCost!==null&&unitCost!==undefined?Number(unitCost)*count:0;item.weightPoints+=Number(weight||1)*count;
@@ -185,7 +185,7 @@ export function buildGenericHistoricalReport(rows,{from=null,to=null,branchId=nu
    if(unitCost!==null&&unitCost!==undefined)item.unitCost+=Number(unitCost)*count;
    items.set(normalize(r.item_name),item);
   }
-  if(r.category_name)categories.set(r.category_name,(categories.get(r.category_name)||0)+amount);
+  if(r.category_name&&(cls==='expenses'||cls==='payroll'))categories.set(r.category_name,(categories.get(r.category_name)||0)+metricAmount);
  }
  const monthlyRows=[...monthly.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(m=>({...m,profit:m.revenue-m.expenses,margin:m.revenue?(m.revenue-m.expenses)/m.revenue*100:0}));
  const seasonal=Array.from({length:12},(_,i)=>{const months=monthlyRows.filter(m=>Number(m.month.slice(5,7))===i+1);return {month:i+1,revenue:months.length?months.reduce((s,x)=>s+x.revenue,0)/months.length:0,cases:months.length?months.reduce((s,x)=>s+x.cases,0)/months.length:0,years:months.length};});
