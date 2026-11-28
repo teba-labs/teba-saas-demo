@@ -259,8 +259,8 @@ const validateParameter = parameter => {
   const ranges = parameter.referenceRanges ?? [];
   if (!Array.isArray(ranges)) throw new Error('يجب أن تكون المديات المرجعية قائمة.');
   const referenceIntervalStatus = parameter.referenceIntervalStatus
-    || (['numeric_integer','numeric_decimal'].includes(resultInputMode) ? 'local_verification_required' : 'not_applicable');
-  if (!['not_applicable','local_verification_required','verified_local'].includes(referenceIntervalStatus)) throw new Error('Unsupported reference interval status.');
+    || (['numeric_integer','numeric_decimal'].includes(resultInputMode) ? 'populated_reference' : 'not_applicable');
+  if (!['not_applicable','populated_reference','local_verification_required','verified_local'].includes(referenceIntervalStatus)) throw new Error('Unsupported reference interval status.');
   const sourceReferences = parameter.sourceReferences ?? [];
   if (!Array.isArray(sourceReferences)) throw new Error('المراجع العلمية يجب أن تكون قائمة.');
   if (referenceIntervalStatus === 'verified_local'
