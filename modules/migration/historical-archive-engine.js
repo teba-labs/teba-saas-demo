@@ -9,7 +9,7 @@ export function classifyHistoricalVisits(records=[]){
     if(!name||!date||!test){uncertainRows++;continue;}
     const patientSourceId=String(row?.patient_source_id??'').trim();
     const sourceVisitId=String(row?.source_visit_id??'').trim();
-    const identity=sourceVisitId?'visit:'+normalizeName(sourceVisitId):patientSourceId?'source:'+normalizeName(patientSourceId):'name:'+normalizeName(name);
+    const identity=sourceVisitId?'visit:'+sourceVisitId:patientSourceId?'source:'+patientSourceId:'name:'+normalizeName(name);
     const key=identity+'|'+date;
     const group=groups.get(key)||{patientName:name,patientSourceId:patientSourceId||null,sourceVisitId:sourceVisitId||null,visitDate:date,tests:new Map(),_seen:new Set()};
     const signature=normalizeName(test)+'|'+normalizeName(row?.parameter_name||'')+'|'+JSON.stringify(row?.parameter_columns||{})+'|'+String(row?.result_value??'').trim()+'|'+String(row?.unit??'')+'|'+String(row?.reference_range??'');
