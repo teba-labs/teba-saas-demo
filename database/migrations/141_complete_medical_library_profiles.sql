@@ -387,7 +387,7 @@ select t.id,'NORMETANEPHRINE_24H','Normetanephrine','ug/24h','numeric',
  jsonb_build_object('section','24-hour urine metanephrines'),'curated','populated_reference','numeric_decimal'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='METANEPHRINES'
-and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code='NORMETANEPHRINE_24H')
+and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code='NORMETANEPHRINE_24H');
 
 -- Calculated urine ratios expose the measured inputs and the calculated output separately.
 update public.master_catalog_parameters p
