@@ -40,7 +40,7 @@ test('numeric parameters receive numeric intervals and qualitative parameters re
   assert.match(migration141, /'ANTI_TPO'/);
   assert.match(migration141, /'ANTI_TG'/);
   assert.match(migration141, /'HOMA1_IR'/);
-  assert.match(migration141, /'UA_BROAD_CASTS'/);
+  assert.match(migration141, /'UA_WAXY_CASTS'/);
 });
 
 test('calculated components have executable formulas and their inputs are defined', () => {
