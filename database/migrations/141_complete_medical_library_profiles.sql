@@ -4,7 +4,27 @@
 -- This migration is additive and only targets the expanded central release.
 begin;
 
-do $$
+-- Tenant catalog tables accept the central library's populated/curated statuses
+-- when master definitions are imported into tenant-owned catalogs.
+alter table public.tests_catalog
+  drop constraint if exists tests_catalog_clinical_review_status_check;
+alter table public.tests_catalog
+  add constraint tests_catalog_clinical_review_status_check
+  check (clinical_review_status = any (array['draft','needs_review','verified','deprecated','curated']::text[]));
+
+alter table public.test_parameters
+  drop constraint if exists test_parameters_clinical_review_status_check;
+alter table public.test_parameters
+  add constraint test_parameters_clinical_review_status_check
+  check (clinical_review_status = any (array['draft','needs_review','verified','deprecated','curated']::text[]));
+
+alter table public.test_parameters
+  drop constraint if exists test_parameters_reference_interval_status_check;
+alter table public.test_parameters
+  add constraint test_parameters_reference_interval_status_check
+  check (reference_interval_status = any (array['not_applicable','populated_reference','local_verification_required','verified_local']::text[]));
+
+do $
 declare v_release uuid;
 begin
   select id into v_release from public.master_catalog_releases
