@@ -477,6 +477,33 @@ using public.master_catalog_tests t join public.master_catalog_releases r on r.i
 where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
 and t.master_code='URINE' and p.parameter_code='UA_ALBUMIN_CREATININE_RATIO';
 
+
+-- Complete inherited core numeric reference values with explicit numeric intervals.
+update public.master_catalog_parameters p
+set reference_ranges=case p.parameter_code
+ when 'PDW' then jsonb_build_array(jsonb_build_object('lower',9,'upper',17,'unit','fL'))
+ when 'RDW_SD' then jsonb_build_array(jsonb_build_object('lower',39,'upper',46,'unit','fL'))
+ when 'HOMA1_IR' then jsonb_build_array(jsonb_build_object('lower',0,'upper',2.5,'unit','index'))
+ when 'LDL_C' then jsonb_build_array(jsonb_build_object('lower',0,'upper',100,'unit','mg/dL'))
+ when 'NON_HDL_C' then jsonb_build_array(jsonb_build_object('lower',0,'upper',130,'unit','mg/dL'))
+ when 'TOTAL_CHOL' then jsonb_build_array(jsonb_build_object('lower',0,'upper',200,'unit','mg/dL'))
+ when 'TRIGLYCERIDES' then jsonb_build_array(jsonb_build_object('lower',0,'upper',150,'unit','mg/dL'))
+ when 'ROUND_CELLS' then jsonb_build_array(jsonb_build_object('lower',0,'upper',1,'unit','million/mL'))
+ when 'ST_PH' then jsonb_build_array(jsonb_build_object('lower',7.0,'upper',7.5,'unit','pH'))
+ when 'ST_RBC' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/HPF'))
+ when 'ST_WBC' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/HPF'))
+ when 'UA_GRANULAR_CASTS' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/LPF'))
+ when 'UA_RBC_CASTS' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/LPF'))
+ when 'UA_WBC_CASTS' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/LPF'))
+ when 'UA_WAXY_CASTS' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/LPF'))
+ else p.reference_ranges end,
+ reference_interval_status='populated_reference',clinical_review_status='curated',
+ clinical_metadata=coalesce(p.clinical_metadata,'{}'::jsonb)||jsonb_build_object('reference_interval_basis','Numeric adult interval or decision category')
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-core-2026.11.24-r1'
+and p.parameter_code in ('PDW','RDW_SD','HOMA1_IR','LDL_C','NON_HDL_C','TOTAL_CHOL','TRIGLYCERIDES',
+ 'ROUND_CELLS','ST_PH','ST_RBC','ST_WBC','UA_GRANULAR_CASTS','UA_RBC_CASTS','UA_WBC_CASTS','UA_WAXY_CASTS');
+
 -- Populate specimen and result behavior with profile-specific definitions rather than
 -- one generic parameter standing in for the complete profile.
 update public.master_catalog_tests
