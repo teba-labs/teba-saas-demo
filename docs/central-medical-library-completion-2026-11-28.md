@@ -22,7 +22,7 @@ A transaction-only dry run against the primary schema produced:
 | Check | Result |
 |---|---:|
 | Published master definitions | 609 |
-| Master parameter rows | 786 |
+| Master parameter rows | 767 |
 | Definitions without a parameter | 0 |
 | Numeric parameters without a unit | 0 |
 | Numeric parameters without interval guidance | 0 |
@@ -30,7 +30,7 @@ A transaction-only dry run against the primary schema produced:
 | Definitions without specimen metadata | 0 |
 | Definitions without method metadata | 0 |
 
-The migration supplies specific suggested adult intervals for common analytes where a broadly used interval can be stated. Where no universal numeric interval is defensible, it stores an explicit assay-/platform-specific interval note and sets `reference_interval_status = local_verification_required`. This prevents false precision while keeping the definition importable and editable. The catalog's `clinical_review_status` is not promoted to `verified`.
+The migration also removes 19 duplicate parameter-code rows in the older core release, selecting the more structured row and preserving each discarded row in the keeper's `legacy_snapshot`. The migration supplies specific suggested adult intervals for common analytes where a broadly used interval can be stated. Where no universal numeric interval is defensible, it stores an explicit assay-/platform-specific interval note and sets `reference_interval_status = local_verification_required`. This prevents false precision while keeping the definition importable and editable. The catalog's `clinical_review_status` is not promoted to `verified`.
 
 Qualitative tests use structured choices (Negative / Positive / Equivocal) where appropriate; morphology, culture and descriptive examinations use text entry. Formula-capable profiles already in the core release remain intact and continue using the existing formula engine.
 
