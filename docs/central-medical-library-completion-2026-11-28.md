@@ -38,10 +38,12 @@ Qualitative tests use structured choices (Negative / Positive / Equivocal) where
 
 The SQL migration and import function were exercised inside explicit transactions against the primary schema and then rolled back:
 
-- Test1: 430 expanded-index definitions imported in the transaction, 430 local test rows, 430 parameter rows, including all 3 panel entries.
-- Taiba: 429 expanded-index definitions imported in the transaction; one code was already present locally and was correctly skipped by the test harness; 429 local test rows and 429 parameter rows.
-- Individual and panel imports were both checked.
-- The imported rows used the existing `import_master_catalog_test` RPC and `tenant_catalog_master_links` model.
+- Test1: full published library import simulation — 600 definitions imported, 9 already-present codes skipped, 0 failures.
+- Taiba: full published library import simulation — 599 definitions imported, 10 already-present codes skipped, 0 failures.
+- All 430 expanded-index entries were included in the full import simulation; all 3 panel entries imported successfully.
+- Individual and panel imports were both checked through the existing `import_master_catalog_test` RPC and `tenant_catalog_master_links` model.
+- A Test1 local test name and parameter range were changed inside a transaction; the central master name and interval remained unchanged.
+- Taiba's employee identity was confirmed not to satisfy the owner predicate required for master import. Existing RLS policies remain tenant-member/tenant-owner scoped.
 - All test writes and catalog enrichment in these verification transactions were rolled back. No production tenant data was changed by the dry-run verification.
 
 The importer snapshots the master definition and parameter rows into the tenant-owned catalog. Tenant edits therefore remain local and do not update the central master rows or other tenants.
