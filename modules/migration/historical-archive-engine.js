@@ -1,4 +1,4 @@
-const normalizeName=value=>String(value??'').normalize('NFKC').toLocaleLowerCase('ar').replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/[ىي]/g,'ي').replace(/\\s+/g,' ').trim();
+const normalizeName=value=>String(value??'').normalize('NFKC').toLocaleLowerCase('ar').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/[ىي]/g,'ي').replace(/\s+/g,' ').trim();
 const hasResult=row=>String(row?.result_value??'').trim()!=='' || (String(row?.parameter_name??'').trim()!=='' && String(row?.result_value??'').trim()!=='') || Object.values(row?.parameter_columns||{}).some(value=>String(value??'').trim()!=='');
 
 export function classifyHistoricalVisits(records=[]){
