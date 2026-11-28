@@ -1,11 +1,12 @@
 const clean=value=>String(value??'').trim();
+const yieldToUI=()=>new Promise(resolve=>setTimeout(resolve,0));
 const key=value=>clean(value).normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ');
 const rowsFor=(sheets,type)=>sheets.filter(sheet=>sheet.entityType===type).flatMap(sheet=>(sheet.analysis?.records||[]).map(row=>({...row,_sourceSheet:sheet.name})));
-const uniqueMap=(rows,idField,issues,label)=>{
+const uniqueMap=async(rows,idField,issues,label)=>{
  const groups=new Map();
- for(const row of rows){const id=clean(row[idField]);if(!id)continue;const list=groups.get(id)||[];list.push(row);groups.set(id,list);}
+ for(let index=0;index<rows.length;index++){const row=rows[index];const id=clean(row[idField]);if(id){const list=groups.get(id)||[];list.push(row);groups.set(id,list);}if(index&&index%1000===0)await yieldToUI();}
  const map=new Map();
- for(const [id,list] of groups){if(list.length!==1){issues.ambiguousIds++;if(issues.samples.length<30)issues.samples.push(label+' '+id+' يظهر '+list.length+' مرات');continue;}map.set(id,list[0]);}
+ let index=0;for(const [id,list] of groups){if(list.length!==1){issues.ambiguousIds++;if(issues.samples.length<30)issues.samples.push(label+' '+id+' يظهر '+list.length+' مرات');}else map.set(id,list[0]);if(index++&&index%1000===0)await yieldToUI();}
  return map;
 };
 function unpackPayload(raw){
@@ -33,28 +34,33 @@ function unpackPayload(raw){
  return rows.length?{valid:true,rows}:{valid:false,rows:[]};
 }
 
-export function resolveHistoricalWorkbookSheets(sheets=[]){
+export async function resolveHistoricalWorkbookSheets(sheets=[]){
  const required=['patients','visits','visit_tests','test_results'];
  const types=new Set((sheets||[]).map(sheet=>sheet.entityType));
  const missing=required.filter(type=>!types.has(type));
  if(missing.length)return {ok:false,error:'يلزم تحديد أوراق المرضى والزيارات وتحاليل الزيارة ونتائج التحاليل وربط أعمدتها قبل الدمج.',missing};
  const issues={ambiguousIds:0,orphanVisits:0,orphanVisitTests:0,orphanResults:0,invalidPayloads:0,unresolvedDates:0,samples:[]};
  const patients=rowsFor(sheets,'patients'),visits=rowsFor(sheets,'visits'),visitTests=rowsFor(sheets,'visit_tests'),testResults=rowsFor(sheets,'test_results');
- const patientsById=uniqueMap(patients,'source_id',issues,'كود مريض مكرر');
- const visitsById=uniqueMap(visits,'source_id',issues,'كود زيارة مكرر');
+ await yieldToUI();
+ const patientsById=await uniqueMap(patients,'source_id',issues,'كود مريض مكرر');
+ const visitsById=await uniqueMap(visits,'source_id',issues,'كود زيارة مكرر');
  const testGroups=new Map();
- for(const row of visitTests){
+ for(let index=0;index<visitTests.length;index++){
+  const row=visitTests[index];
   const visitId=clean(row.visit_id),testCode=clean(row.test_code);
   if(!visitId||!testCode){issues.orphanVisitTests++;continue;}
   const composite=visitId+'|'+key(testCode),list=testGroups.get(composite)||[];
   list.push(row);testGroups.set(composite,list);
+  if(index&&index%1000===0)await yieldToUI();
  }
  const testsByVisitCode=new Map();
- for(const [composite,list] of testGroups){if(list.length!==1){issues.ambiguousIds++;issues.samples.push('تحليل مكرر داخل الزيارة: '+composite);continue;}testsByVisitCode.set(composite,list[0]);}
+ let testGroupIndex=0;for(const [composite,list] of testGroups){if(list.length!==1){issues.ambiguousIds++;if(issues.samples.length<30)issues.samples.push('تحليل مكرر داخل الزيارة: '+composite);}else testsByVisitCode.set(composite,list[0]);if(testGroupIndex++&&testGroupIndex%1000===0)await yieldToUI();}
  const resultsByVisitCode=new Map();
- for(const row of testResults){
+ for(let index=0;index<testResults.length;index++){
+  const row=testResults[index];
   const composite=clean(row.visit_id)+'|'+key(row.test_code);
   const list=resultsByVisitCode.get(composite)||[];list.push(row);resultsByVisitCode.set(composite,list);
+  if(index&&index%1000===0)await yieldToUI();
  }
  for(const composite of resultsByVisitCode.keys()){if(!testsByVisitCode.has(composite)){issues.orphanResults++;if(issues.samples.length<30)issues.samples.push('نتيجة بلا تحليل زيارة مطابق: '+composite);}}
  const headers=['patient_name','patient_source_id','source_visit_id','result_date','test_name','test_code','result_value','parameter_name','unit','reference_range','result_at','source_sheet_name','source_row_number'];
@@ -62,7 +68,7 @@ export function resolveHistoricalWorkbookSheets(sheets=[]){
  const rawRows=[headers];
  let includedVisits=0,includedTests=0,missingResultTests=0,parsedResultRows=0;
  const seenVisits=new Set();
- for(const [composite,test] of testsByVisitCode){
+ let testIndex=0;for(const [composite,test] of testsByVisitCode){
   const visitId=clean(test.visit_id),visit=visitsById.get(visitId);
   if(!visit){issues.orphanVisitTests++;if(issues.samples.length<30)issues.samples.push('تحليل بلا زيارة مطابقة: '+composite);continue;}
   const patient=patientsById.get(clean(visit.patient_id));
@@ -97,6 +103,7 @@ export function resolveHistoricalWorkbookSheets(sheets=[]){
    missingResultTests++;
    append({result_value:'',parameter_name:''},test._sourceSheet,test._rowNumber);
   }
+  if(testIndex++&&testIndex%500===0)await yieldToUI();
  }
  const mapping=fieldKeys.map((fieldKey,columnIndex)=>({columnIndex,header:headers[columnIndex],fieldKey,confidence:'manual'}));
  const virtualSheet={
