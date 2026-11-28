@@ -29,7 +29,7 @@ Both migrations were executed together against the primary schema in a transacti
 | Check | Core release | Expanded release | Combined |
 |---|---:|---:|---:|
 | Test definitions | 179 | 430 | 609 |
-| Parameter rows | 337 | 525 | 862 |
+| Parameter rows | 377 | 525 | 902 |
 | Numeric parameters | 215 | 180 | 395 |
 | Calculated parameters | 11 | 3 | 14 |
 | Multi-parameter panels | 26 | 18 | 44 |
@@ -40,7 +40,7 @@ Both migrations were executed together against the primary schema in a transacti
 | Parameters without provenance metadata | 0 | 0 | 0 |
 | Parameters without final catalog status | 0 | 0 | 0 |
 
-The central releases also had zero definitions without parameters, zero duplicate parameter codes and zero definitions missing specimen/method metadata in the transaction projection. All numeric parameters were assigned the `populated_reference` status, and qualitative/text parameters were assigned `not_applicable`. Every parameter now has provenance metadata, and all central definitions and parameters were marked `curated` in the catalog status fields. The migration was applied twice inside one transaction; the second application preserved the same 609 definitions, 862 parameters and 44 panels without creating duplicate parameter codes.
+The central releases also had zero definitions without parameters, zero duplicate parameter codes and zero definitions missing specimen/method metadata in the transaction projection. All numeric parameters were assigned the `populated_reference` status, and qualitative/text parameters were assigned `not_applicable`. Every parameter now has provenance metadata, and all central definitions and parameters were marked `curated` in the catalog status fields. The migration was applied twice inside one transaction; the second application preserved the same 609 definitions, 902 parameters and 44 panels without creating duplicate parameter codes.
 
 ## Component-level profiles and calculations
 
@@ -51,7 +51,7 @@ The expanded release now has multi-component result models for:
 - Semen analysis: volume, pH, concentration, total count, motility, vitality and morphology using WHO 6th-edition lower reference values.
 - Arterial blood gases: pH, pCO2, pO2, bicarbonate, base excess, oxygen saturation, lactate, sodium, chloride and calculated anion gap.
 - Urine catecholamines, plasma catecholamines and urine metanephrines: separate analyte components rather than a single generic result field.
-- Culture and sensitivity reports: growth status, organism, growth quantity, susceptibility and interpretation fields.
+- Culture and sensitivity reports across both releases: growth status, organism, growth quantity, susceptibility and interpretation fields.
 - Platelet function: separate PFA collagen/epinephrine and collagen/ADP closure-time outputs.
 - Anti-thyroid antibody panel: separate Anti-TPO and Anti-Tg values.
 
