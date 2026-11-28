@@ -6,7 +6,8 @@ function displayValue(value) {
   if (typeof value === 'object') {
     const primary = value.value ?? value.result ?? value.text ?? value.label;
     const unit = value.unit ? ' ' + value.unit : '';
-    if (primary != null) return String(primary) + unit;
+    const range = value.reference_range ? ' · المدى المرجعي: ' + String(value.reference_range) : '';
+    if (primary != null) return String(primary) + unit + range;
     return Object.entries(value).map(([key, item]) => key + ': ' + displayValue(item)).filter(Boolean).join(' · ');
   }
   return String(value);
