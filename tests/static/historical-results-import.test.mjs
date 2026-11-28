@@ -73,10 +73,10 @@ test('historical results are opt-in in reception and results screens', async () 
   assert.match(receptionScript, /هذا السجل يخص نفس الشخص/);
   const visitMigration = await readFile(new URL('../../supabase/migrations/20261128170657_historical_visit_normalization.sql', import.meta.url), 'utf8');
   const linkMigration = await readFile(new URL('../../supabase/migrations/20261128171016_confirm_historical_patient_link.sql', import.meta.url), 'utf8');
-  assert.match(visitMigration, /create table if not exists public\\.historical_visits/);
+  assert.match(visitMigration, /create table if not exists public\.historical_visits/);
   assert.match(visitMigration, /force row level security/i);
   assert.match(linkMigration, /security definer/i);
-  assert.match(linkMigration, /private\\.can_access_branch/);
+  assert.match(linkMigration, /private\.can_access_branch/);
   assert.match(linkMigration, /and patient_id is null/);
-  assert.match(linkMigration, /grant execute[\\s\\S]*to authenticated/i);
+  assert.match(linkMigration, /grant execute[\s\S]*to authenticated/i);
 });
