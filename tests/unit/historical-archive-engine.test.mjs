@@ -38,6 +38,16 @@ test('blank mapped horizontal parameter cells remain visible as missing values',
   assert.deepEqual(result.visits[0].tests[0].missingParameterNames,['WBC']);
 });
 
+test('same-name patients with distinct source identifiers never merge into one visit',()=>{
+  const result=classifyHistoricalVisits([
+    {patient_name:'محمد علي',patient_source_id:'OLD-001',result_date:'2024-08-01',test_code:'CBC',result_value:'12'},
+    {patient_name:'محمد علي',patient_source_id:'OLD-002',result_date:'2024-08-01',test_code:'CBC',result_value:'13'},
+  ]);
+  assert.equal(result.counts.visits,2);
+  assert.equal(result.visits[0].patientSourceId,'OLD-001');
+  assert.equal(result.visits[1].patientSourceId,'OLD-002');
+});
+
 test('duplicate test rows are counted and not double-counted in visit totals',()=>{
   const row={patient_name:'سارة',result_date:'2024-05-01',test_code:'CBC',result_value:'12'};
   const result=classifyHistoricalVisits([row,{...row}]);
