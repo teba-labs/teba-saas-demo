@@ -48,6 +48,15 @@ test('same-name patients with distinct source identifiers never merge into one v
   assert.equal(result.visits[1].patientSourceId,'OLD-002');
 });
 
+test('distinct legacy visit IDs on the same day stay separate for one patient',()=>{
+  const result=classifyHistoricalVisits([
+    {patient_name:'محمد علي',patient_source_id:'P-1',source_visit_id:'V-1',result_date:'2024-08-02',test_code:'CBC',result_value:'12'},
+    {patient_name:'محمد علي',patient_source_id:'P-1',source_visit_id:'V-2',result_date:'2024-08-02',test_code:'CBC',result_value:'13'},
+  ]);
+  assert.equal(result.counts.visits,2);
+  assert.deepEqual(result.visits.map(x=>x.sourceVisitId),['V-1','V-2']);
+});
+
 test('duplicate test rows are counted and not double-counted in visit totals',()=>{
   const row={patient_name:'سارة',result_date:'2024-05-01',test_code:'CBC',result_value:'12'};
   const result=classifyHistoricalVisits([row,{...row}]);
