@@ -421,6 +421,24 @@ where t.master_code='ANTI_THYROID'
   and t.release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1')
   and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code='ANTI_TG');
 
+-- Complete the six inherited core-profile numeric entries that previously had no
+-- interval object. Preserve the HOMA-IR population caveat as text rather than a false universal cutoff.
+update public.master_catalog_parameters p
+   set reference_ranges = case p.parameter_code
+     when 'PCT' then jsonb_build_array(jsonb_build_object('lower',0.19,'upper',0.39,'unit','%','sex','all','age',jsonb_build_object('min',18,'max',120,'unit','years'),'population','Suggested adult comparison interval; analyzer-dependent.'))
+     when 'HOMA1_IR' then jsonb_build_array(jsonb_build_object('text','No universal HOMA1-IR reference interval. Interpretation thresholds are population-, insulin-assay- and clinical-context dependent; use the locally validated decision limit.'))
+     when 'AG_RATIO' then jsonb_build_array(jsonb_build_object('lower',1.1,'upper',2.5,'unit','ratio','sex','all','age',jsonb_build_object('min',18,'max',120,'unit','years'),'population','Suggested adult comparison interval.'))
+     when 'GLOBULIN' then jsonb_build_array(jsonb_build_object('lower',2.0,'upper',3.5,'unit','g/dL','sex','all','age',jsonb_build_object('min',18,'max',120,'unit','years'),'population','Suggested adult comparison interval.'))
+     when 'UA_BROAD_CASTS' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/LPF','population','Expected absent in routine urine microscopy; interpret with specimen quality and clinical context.'))
+     when 'UA_FATTY_CASTS' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/LPF','population','Expected absent in routine urine microscopy; interpret with specimen quality and clinical context.'))
+     else p.reference_ranges
+   end,
+       reference_interval_status='local_verification_required',
+       clinical_review_status='needs_review',
+       clinical_metadata=coalesce(p.clinical_metadata,'{}'::jsonb)||jsonb_build_object('reference_note','Suggested comparison guidance only; confirm against the local method and population before clinical reporting.')
+ where p.parameter_code in ('PCT','HOMA1_IR','AG_RATIO','GLOBULIN','UA_BROAD_CASTS','UA_FATTY_CASTS')
+   and exists(select 1 from public.master_catalog_tests t where t.id=p.master_test_id and t.master_code in ('HEM_CBC','HOMA_IR','LIVER_PROFILE','UA_COMPLETE'));
+
 -- Refresh release description only; no tenant rows, prices or historical snapshots are touched.
 update public.master_catalog_releases
    set description = 'Central medical library: 609 published test/profile definitions across the core and expanded releases; the expanded legacy index is enriched with editable parameter models, technical metadata, method-specific interval guidance and sources. Suggested intervals require local verification.'
