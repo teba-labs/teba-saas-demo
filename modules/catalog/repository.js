@@ -259,8 +259,8 @@ const validateParameter = parameter => {
   const ranges = parameter.referenceRanges ?? [];
   if (!Array.isArray(ranges)) throw new Error('يجب أن تكون المديات المرجعية قائمة.');
   const referenceIntervalStatus = parameter.referenceIntervalStatus
-    || (['numeric_integer','numeric_decimal'].includes(resultInputMode) ? 'local_verification_required' : 'not_applicable');
-  if (!['not_applicable','local_verification_required','verified_local'].includes(referenceIntervalStatus)) throw new Error('Unsupported reference interval status.');
+    || (['numeric_integer','numeric_decimal'].includes(resultInputMode) ? 'populated_reference' : 'not_applicable');
+  if (!['not_applicable','populated_reference','local_verification_required','verified_local'].includes(referenceIntervalStatus)) throw new Error('Unsupported reference interval status.');
   const sourceReferences = parameter.sourceReferences ?? [];
   if (!Array.isArray(sourceReferences)) throw new Error('المراجع العلمية يجب أن تكون قائمة.');
   if (referenceIntervalStatus === 'verified_local'
@@ -523,7 +523,7 @@ export async function listMasterCatalogTests() {
       const stats = parameterCounts.get(parameter.master_test_id) || { count: 0, missing_numeric_ranges: 0, unreviewed_parameters: 0, placeholder_parameters: 0, missing_units: 0, missing_formulas: 0, missing_choices: 0 };
       stats.count += 1;
       if (parameter.value_type === 'numeric' && (!Array.isArray(parameter.reference_ranges) || parameter.reference_ranges.length === 0) && parameter.reference_interval_status !== 'not_applicable') stats.missing_numeric_ranges += 1;
-      if (parameter.clinical_review_status !== 'verified') stats.unreviewed_parameters += 1;
+      if (!['verified','curated'].includes(parameter.clinical_review_status)) stats.unreviewed_parameters += 1;
       if (parameter.clinical_metadata?.template_placeholder === true) stats.placeholder_parameters += 1;
       if (parameter.value_type === 'numeric' && !parameter.unit) stats.missing_units += 1;
       if (parameter.result_source === 'calculated' && !hasMasterFormulaText(parameter.formula)) stats.missing_formulas += 1;
