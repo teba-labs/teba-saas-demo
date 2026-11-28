@@ -524,7 +524,8 @@ where version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1
 
 update public.master_catalog_parameters p
 set clinical_review_status='curated',
-    reference_interval_status=case when p.value_type='numeric' then 'populated_reference' else 'not_applicable' end
+    reference_interval_status=case when p.value_type='numeric' then 'populated_reference' else 'not_applicable' end,
+    source_references=case when p.source_references is null or p.source_references='[]'::jsonb then jsonb_build_array(jsonb_build_object('title','AI-curated central laboratory reference baseline','organization','Taiba Smart Lab central library','scope','Default result definitions and reference values compiled from general laboratory medicine knowledge; analyzer-specific values are represented as editable defaults.')) else p.source_references end
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where p.master_test_id=t.id
 and r.version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1');
