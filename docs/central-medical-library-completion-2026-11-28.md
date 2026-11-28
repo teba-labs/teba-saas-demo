@@ -40,7 +40,9 @@ Both migrations were executed together against the primary schema in a transacti
 | Parameters without provenance metadata | 0 | 0 | 0 |
 | Parameters without final catalog status | 0 | 0 | 0 |
 
-The central releases also had zero definitions without parameters, zero duplicate parameter codes and zero definitions missing specimen/method metadata in the transaction projection. All numeric parameters were assigned the `populated_reference` status, and qualitative/text parameters were assigned `not_applicable`. Every parameter now has provenance metadata, and all central definitions and parameters were marked `curated` in the catalog status fields. The migration was applied twice inside one transaction; the second application preserved the same 609 definitions, 902 parameters and 44 panels without creating duplicate parameter codes.
+The central releases also had zero definitions without parameters, zero duplicate parameter codes and zero definitions missing specimen/method metadata in the transaction projection. Every panel has at least two parameters. All numeric parameters were assigned the `populated_reference` status, and qualitative/text parameters were assigned `not_applicable`. Every parameter now has provenance metadata, and all central definitions and parameters were marked `curated` in the catalog status fields. The migration was applied twice inside one transaction; the second application preserved the same 609 definitions, 902 parameters and 44 panels without creating duplicate parameter codes.
+
+A full import simulation created a temporary tenant inside the same transaction and imported all **609 definitions and 902 parameter rows** through the production catalog-import RPC. The imported rows matched their central parameter counts for every test: 14 calculated parameters, 395 numeric ranges, 222 choice parameters and **zero per-test parameter mismatches**. The temporary tenant, membership and imported rows were rolled back after the check.
 
 ## Component-level profiles and calculations
 
@@ -68,7 +70,7 @@ Some analytes have well-known method-dependent or clinical-decision thresholds. 
 ## Safety and migration boundaries
 
 - Duplicate cleanup is scoped to the core and expanded central releases only; discarded parameter rows are preserved in `legacy_snapshot`.
-- No tenant-owned data is targeted by the migrations.
+- No tenant-owned rows are updated or deleted; the migration only extends the catalog status check constraints so imported `curated` and `populated_reference` values are accepted.
 - No permanent SQL was applied to the live database.
 - No merge, deployment or change to `main` has been performed.
 - The historical archive branch remains untouched.
