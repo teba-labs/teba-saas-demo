@@ -54,6 +54,9 @@ with ranked as (
              p.id
          ) as rn
     from public.master_catalog_parameters p
+    join public.master_catalog_tests scope_test on scope_test.id=p.master_test_id
+    join public.master_catalog_releases scope_release on scope_release.id=scope_test.release_id
+   where scope_release.version='taiba-expanded-index-2026.11.27-r1'
 ), duplicate_payloads as (
   select master_test_id,parameter_code,jsonb_agg(to_jsonb(r) order by r.id) as rows
     from ranked r
@@ -84,6 +87,9 @@ with ranked as (
              p.id
          ) as rn
     from public.master_catalog_parameters p
+    join public.master_catalog_tests scope_test on scope_test.id=p.master_test_id
+    join public.master_catalog_releases scope_release on scope_release.id=scope_test.release_id
+   where scope_release.version='taiba-expanded-index-2026.11.27-r1'
 )
 delete from public.master_catalog_parameters p
  using ranked r
