@@ -60,7 +60,7 @@ export function preferPendingFinancialRows(rows=[]){
 }
 export function classifyFinancialSheet({headers=[],mapping=[],rows=[]}={}){
  const fields=new Set((mapping||[]).map(item=>item.fieldKey).filter(Boolean));
- const hasPeriod=fields.has('period_date')||(fields.has('year')&&fields.has('month'));
+ const hasPeriod=fields.has('period_date')||fields.has('year');
  const hasAmount=['amount','revenue','collections','expenses','cases','discounts','tests_count'].some(key=>fields.has(key));
  const hasPrice=fields.has('unit_cost')||fields.has('selling_price');
  const hasItem=fields.has('item_name');
@@ -117,7 +117,7 @@ function isFinancialAggregateRow(source=[],excludedIndex=null){
 }
 export function analyzeFinancialRows({headers=[],rows=[],mapping=[],rowOffset=1}={}){
  const mapped=new Map(mapping.filter(x=>x.fieldKey).map(x=>[x.fieldKey,x.columnIndex]));
- const hasDate=mapped.has('period_date')||(mapped.has('year')&&mapped.has('month'));
+ const hasDate=mapped.has('period_date')||mapped.has('year');
  const hasTimelessPrice=mapped.has('item_name')&&(mapped.has('unit_cost')||mapped.has('selling_price'));
  const required=hasDate||hasTimelessPrice?[]:[{label:'التاريخ أو ربط السنة والشهر معًا'}];
  const records=[],issues=[],seen=new Map();let blankRows=0,invalidNumbers=0,duplicateRows=0,aggregateRows=0;
@@ -126,7 +126,7 @@ export function analyzeFinancialRows({headers=[],rows=[],mapping=[],rowOffset=1}
  const hasDetailRows=rows.some(source=>{
   if(!source||isFinancialAggregateRow(source,mapped.get('item_name')))return false;
   const value=key=>mapped.has(key)?source[mapped.get(key)]:null;
-  const yearValue=finite(value('year')),monthValue=finite(value('month'));const split=yearValue>0&&monthValue>0?String(yearValue)+'-'+String(monthValue).padStart(2,'0'):null;
+  const yearValue=finite(value('year')),monthValue=finite(value('month'));const split=yearValue>0?(monthValue>0?String(yearValue)+'-'+String(monthValue).padStart(2,'0'):String(yearValue)):null;
   const hasDate=Boolean(normalizeFinancialDate(value('period_date'))||normalizeFinancialDate(split));
   const hasMetric=(Boolean(clean(value('metric_key')))||Boolean(inferFinancialMetric(value('category_name'))))&&(finite(value('amount'))!==null||finite(value('quantity'))!==null);
   const hasWide=metricFields.some(key=>mapped.has(key)&&finite(value(key))!==null);
@@ -136,8 +136,9 @@ export function analyzeFinancialRows({headers=[],rows=[],mapping=[],rowOffset=1}
  for(let i=0;i<rows.length;i++){
   const source=rows[i]||[],rowNumber=i+rowOffset+1;if(!source.some(v=>clean(v)!=='')){blankRows++;continue;}if(hasDetailRows&&isFinancialAggregateRow(source,mapped.get('item_name'))){aggregateRows++;continue;}
   const raw={};for(const field of FINANCIAL_FIELDS){const index=mapped.get(field.key);raw[field.key]=index===undefined?null:source[index]??null;}
-  const yearValue=finite(raw.year),monthValue=finite(raw.month);const splitPeriod=yearValue>0&&monthValue>0?String(yearValue)+'-'+String(monthValue).padStart(2,'0'):null;
+  const yearValue=finite(raw.year),monthValue=finite(raw.month);const splitPeriod=yearValue>0?(monthValue>0?String(yearValue)+'-'+String(monthValue).padStart(2,'0'):String(yearValue)):null;
   const period=normalizeFinancialDate(raw.period_date)||normalizeFinancialDate(splitPeriod);
+  const rawPeriodText=asciiDigits(clean(raw.period_date));const periodGranularity=(/^\\d{4}$/.test(rawPeriodText)||(yearValue>0&&!monthValue))?'year':(/^\\d{4}[-/]\\d{1,2}$/.test(rawPeriodText)||(yearValue>0&&monthValue>0))?'month':'day';
   const rawMetric=clean(raw.metric_key),metric=inferFinancialMetric(rawMetric)||inferFinancialMetric(raw.category_name)||rawMetric,wide=metricFields.filter(key=>mapped.has(key)&&clean(raw[key])!==''),hasMetricAmount=finite(raw.amount)!==null||finite(raw.quantity)!==null,hasPriceFields=clean(raw.item_name)!==''&&(finite(raw.unit_cost)!==null||finite(raw.selling_price)!==null);
   const priceOnly=!metric&&!wide.length&&hasPriceFields;
   for(const key of numericFields)if(clean(raw[key])!==''&&finite(raw[key])===null)invalidNumbers++;
@@ -147,7 +148,7 @@ export function analyzeFinancialRows({headers=[],rows=[],mapping=[],rowOffset=1}
   if(priceOnly)outputs.push({metric_key:'test_price',amount:null,quantity:null});
   if(metric&&!outputs.length)issues.push({row:rowNumber,field:'amount',message:'وصف الحركة موجود لكن لا توجد قيمة أو كمية رقمية قابلة للتحليل'});
   for(const output of outputs){
-   const record={period_date:period,metric_key:output.metric_key,amount:output.amount,quantity:output.quantity,item_name:raw.item_name,category_name:raw.category_name||(rawMetric&&inferFinancialMetric(rawMetric)?rawMetric:null),branch_name:raw.branch_name,unit_cost:finite(raw.unit_cost),selling_price:finite(raw.selling_price),weight:finite(raw.weight),currency_code:raw.currency_code};
+   const record={period_date:period,period_granularity:periodGranularity,metric_key:output.metric_key,amount:output.amount,quantity:output.quantity,item_name:raw.item_name,category_name:raw.category_name||(rawMetric&&inferFinancialMetric(rawMetric)?rawMetric:null),branch_name:raw.branch_name,unit_cost:finite(raw.unit_cost),selling_price:finite(raw.selling_price),weight:finite(raw.weight),currency_code:raw.currency_code};
    const fingerprint=JSON.stringify([record.period_date,normalize(record.metric_key),normalize(record.item_name),normalize(record.category_name),record.amount,record.quantity,record.unit_cost,record.selling_price,record.weight,normalize(record.currency_code),normalize(record.branch_name)]);
    const duplicate=seen.has(fingerprint);if(duplicate)duplicateRows++;else seen.set(fingerprint,rowNumber);
    records.push({...record,_rowNumber:rowNumber,_fingerprint:fingerprint,_duplicate:duplicate,_duplicateOf:duplicate?seen.get(fingerprint):null,_original:source});
