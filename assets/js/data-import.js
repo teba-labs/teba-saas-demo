@@ -122,13 +122,14 @@ async function prepareHistoricalSheet(sheet,button){
  const prepared=[],rejected=[],seenContent=new Set();
  for(const row of analysis.records){
   const date=inspectLegacyDate(row.result_date),patientName=String(row.patient_name||'').trim();
-  const testName=String(row.test_name||sheet.name||'').trim(),parameters=row.parameter_columns||{};
+  const testName=String(row.test_name||sheet.name||'').trim(),parameters={...(row.parameter_columns||{})};
+  if(row.parameter_name&&String(row.result_value||'').trim())parameters[String(row.parameter_name).trim()]={value:row.result_value,unit:row.unit||null,reference_range:row.reference_range||null};
   if(!patientName){rejected.push({row:row._rowNumber,reason:'اسم المريض فارغ'});continue;}
   if(date.status!=='valid'||!date.isoDate){rejected.push({row:row._rowNumber,reason:date.status==='ambiguous'?'تاريخ ملتبس يحتاج تصحيحًا':'تاريخ غير صالح أو فارغ'});continue;}
   if(!testName){rejected.push({row:row._rowNumber,reason:'اسم التحليل غير موجود'});continue;}
   if(!String(row.result_value||'').trim()&&!Object.keys(parameters).length){rejected.push({row:row._rowNumber,reason:'لا توجد قيمة نتيجة منظمة أو بارامترات مربوطة؛ لم نستخدم حمولة المصدر الخام كبديل.'});continue;}
   const testCode=String(row.test_code||('LEGACY-'+testName.toLocaleUpperCase('en').replace(/[^A-Z0-9]+/g,'-').slice(0,48))).trim();
-  const resultData={format:'legacy-historical-v2',value:row.result_value||null,parameters,unit:row.unit||null,reference_range:row.reference_range||null};
+  const resultData={format:'legacy-historical-v2',value:row.parameter_name?null:(row.result_value||null),parameters,unit:row.parameter_name?null:(row.unit||null),reference_range:row.parameter_name?null:(row.reference_range||null)};
   const duplicateSignature=JSON.stringify([patientName,date.isoDate,testCode,resultData]);if(seenContent.has(duplicateSignature)){rejected.push({row:row._rowNumber,reason:'صف مكرر بنفس المريض والتاريخ والتحليل والنتيجة'});continue;}seenContent.add(duplicateSignature);
   let resultAt=null;if(row.result_at){let candidate=new Date(row.result_at);if(Number.isNaN(candidate.getTime()))candidate=new Date(date.isoDate+'T'+row.result_at);if(!Number.isNaN(candidate.getTime()))resultAt=candidate.toISOString();}
   prepared.push({patient_name_snapshot:patientName,test_code:testCode,test_name_snapshot:testName,result_date:date.isoDate,result_at:resultAt,result_data:resultData,patient_age_raw:row.age||null,patient_age_unit:row.age_type||null,source_sheet_name:sheet.name,source_row_number:row._rowNumber,source_record_key:null,original_row:{}});
