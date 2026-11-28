@@ -21,7 +21,7 @@ export function historicalResultEntries(resultData) {
   if (payload.parameters && typeof payload.parameters === 'object' && !Array.isArray(payload.parameters)) {
     for (const [name, value] of Object.entries(payload.parameters)) {
       const rendered = displayValue(value);
-      if (rendered) entries.push({ label: name, value: rendered });
+      entries.push({ label: name, value: rendered || 'غير متوفر في المصدر' });
     }
   }
   if (payload.value != null && payload.value !== '') entries.unshift({ label: 'النتيجة', value: displayValue(payload.value) });
