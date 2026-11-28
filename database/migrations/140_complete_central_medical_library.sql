@@ -210,7 +210,7 @@ select m.id,m.master_code,m.canonical_name,
    when m.master_code in ('CREATININE','CREAT','UREA','BUN','URIC_ACID','ALBUMIN','TOTAL_PROTEIN','GLOBULIN','BILIRUBIN_TOTAL','BILIRUBIN_DIRECT','DBIL','TBIL','CA','CALCIUM','PHOS','PHOSPHORUS','MG','MAGNESIUM','IRON','FERRITIN','FERR') then 'mg/dL'
    else null
  end,
- case when m.input_mode in ('positive_negative','text') then 'text' else 'numeric' end,
+ case when m.input_mode='positive_negative' then 'choice' when m.input_mode='text' then 'text' else 'numeric' end,
  2,
  case
    when m.input_mode='positive_negative' then jsonb_build_array(jsonb_build_object('text','Negative is the expected screening result; positive/equivocal results require assay-specific interpretation.','source','Assay manufacturer instructions; verify platform cutoff.'))
