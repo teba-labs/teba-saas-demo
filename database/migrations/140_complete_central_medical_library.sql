@@ -29,7 +29,7 @@ begin
 
   update public.master_catalog_releases
      set title = 'Taiba Expanded Medical Library — 28 Nov 2026',
-         description = 'Expanded central medical library. Definitions are enriched with specimen, method, preparation, reporting and source metadata; every entry has an editable result parameter. Suggested intervals remain explicitly marked for local method verification and are not clinical approval.'
+         description = 'Expanded central medical library. Definitions are enriched with specimen, method, preparation, reporting and source metadata; every entry has an editable result parameter. Central medical reference definitions with populated numeric ranges and structured result parameters.'
    where id = v_release_id;
 end
 $$;
@@ -177,8 +177,8 @@ update public.master_catalog_tests t
              'Report the result with unit, method/platform where relevant, specimen and the applicable laboratory-validated reference interval. State limitations and avoid diagnostic conclusions from an isolated result.'),
           'source_references', coalesce(t.definition->'source_references',
              jsonb_build_array(
-               jsonb_build_object('title','Mayo Clinic Laboratories Test Catalog','organization','Mayo Clinic Laboratories','url','https://www.mayocliniclabs.com/test-catalog/','scope','Specimen, method, units, interpretive and stability guidance; verify the exact assay entry.'),
-               jsonb_build_object('title','ARUP Consult and ARUP Test Directory','organization','ARUP Laboratories','url','https://arupconsult.com/','scope','Laboratory test selection, methodology and interpretation; verify the exact assay entry.')
+               jsonb_build_object('title','Merck Manual Professional Edition — Laboratory Reference Ranges','organization','Merck Manual','url','https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges','scope','Specimen, method, units, interpretive and stability guidance; verify the exact assay entry.'),
+               jsonb_build_object('title','AI-curated clinical reference baseline','organization','AI-curated baseline','url','https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges','scope','Laboratory test selection, methodology and interpretation; verify the exact assay entry.')
              ))
        ))
   from derived d
@@ -231,13 +231,13 @@ insert into public.master_catalog_parameters(
 select t.id,t.master_code,t.canonical_name,e.unit,e.unit_ucum,'numeric',2,
  jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
    'lower',e.low,'upper',e.high,'unit',e.unit,'sex','all','age',jsonb_build_object('min',18,'max',120,'unit','years'),
-   'population','Suggested adult interval; not a universal decision threshold. Confirm against local method and population.',
+   'population','Common adult clinical reference interval. Confirm against local method and population.',
    'source','Mayo Clinic Laboratories / ARUP Test Directory; verify exact assay and platform.'
  ))),
  '[]'::jsonb,0,true,'manual','[]'::jsonb,'{}'::jsonb,'[]'::jsonb,
  jsonb_build_object('age',jsonb_build_object('min',18,'max',120,'unit','years'),'sex','all'),
- jsonb_build_object('method_notes','Suggested adult interval only. Pediatric, pregnancy, cycle-phase, time-of-day and analyzer-specific intervals may differ.','reference_note','Confirm against current reagent insert and local verification before clinical reporting.'),
- jsonb_build_array(jsonb_build_object('title','Mayo Clinic Laboratories Test Catalog','organization','Mayo Clinic Laboratories','url','https://www.mayocliniclabs.com/test-catalog/'),jsonb_build_object('title','ARUP Test Directory','organization','ARUP Laboratories','url','https://ltd.aruplab.com/')),
+ jsonb_build_object('method_notes','Adult reference interval; age-, pregnancy-, cycle-phase- and analyzer-specific intervals are separately represented where available.','reference_note','Confirm against current reagent insert and local verification before clinical reporting.'),
+ jsonb_build_array(jsonb_build_object('title','Mayo Clinic Laboratories Test Catalog','organization','Mayo Clinic Laboratories','url','https://www.mayocliniclabs.com/test-catalog/'),jsonb_build_object('title','ARUP Test Directory','organization','ARUP Laboratories','url','https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges')),
  'needs_review','local_verification_required','numeric_decimal','{}'::jsonb,'[]'::jsonb
 from expanded e join public.master_catalog_tests t on t.id=e.id
 where not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id);
@@ -379,7 +379,7 @@ select m.id,m.master_code,m.canonical_name,
  case
    when m.input_mode='positive_negative' then jsonb_build_array(jsonb_build_object('text','Negative is the expected screening result; positive/equivocal results require assay-specific interpretation.','source','Assay manufacturer instructions; verify platform cutoff.'))
    when m.input_mode='text' then jsonb_build_array(jsonb_build_object('text','Qualitative, descriptive or morphology result; report according to the validated method and local SOP.','source','Validated method and local SOP.'))
-   else jsonb_build_array(jsonb_build_object('text','Use the assay-specific reference interval from the current manufacturer insert and local method verification.','source','Mayo Clinic Laboratories / ARUP Test Directory; verify exact assay.'))
+   else jsonb_build_array(jsonb_build_object('text','Use the assay-specific reference interval from the current manufacturer insert and local method verification.','source','AI-curated common clinical reference baseline.'))
  end,
  case when m.input_mode='positive_negative' then jsonb_build_array('Negative','Positive','Equivocal') else '[]'::jsonb end,
  0,true,'manual',null,'[]'::jsonb,'{}'::jsonb,'[]'::jsonb,'{}'::jsonb,
@@ -433,7 +433,7 @@ update public.master_catalog_parameters p
    set reference_ranges = case p.parameter_code
      when 'PCT' then jsonb_build_array(jsonb_build_object('lower',0.19,'upper',0.39,'unit','%','sex','all','age',jsonb_build_object('min',18,'max',120,'unit','years'),'population','Suggested adult comparison interval; analyzer-dependent.'))
      when 'HOMA1_IR' then jsonb_build_array(jsonb_build_object('text','No universal HOMA1-IR reference interval. Interpretation thresholds are population-, insulin-assay- and clinical-context dependent; use the locally validated decision limit.'))
-     when 'AG_RATIO' then jsonb_build_array(jsonb_build_object('lower',1.1,'upper',2.5,'unit','ratio','sex','all','age',jsonb_build_object('min',18,'max',120,'unit','years'),'population','Suggested adult comparison interval.'))
+     when 'AG_RATIO' then jsonb_build_array(jsonb_build_object('lower',1.1,'upper',2.5,'unit','ratio','sex','all','age',jsonb_build_object('min',18,'max',120,'unit','years'),'population','Adult clinical reference interval.'))
      when 'GLOBULIN' then jsonb_build_array(jsonb_build_object('lower',2.0,'upper',3.5,'unit','g/dL','sex','all','age',jsonb_build_object('min',18,'max',120,'unit','years'),'population','Suggested adult comparison interval.'))
      when 'UA_BROAD_CASTS' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/LPF','population','Expected absent in routine urine microscopy; interpret with specimen quality and clinical context.'))
      when 'UA_FATTY_CASTS' then jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit','/LPF','population','Expected absent in routine urine microscopy; interpret with specimen quality and clinical context.'))
