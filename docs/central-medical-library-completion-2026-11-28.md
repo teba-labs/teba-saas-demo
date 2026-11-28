@@ -53,6 +53,18 @@ The importer snapshots the master definition and parameter rows into the tenant-
 - `database/migrations/140_complete_central_medical_library.sql` — idempotent additive enrichment.
 - `tests/static/central-medical-library-completion.test.mjs` — static contracts for additive behavior, import compatibility and medical metadata.
 
+## Repository CI
+
+The pull request checks completed successfully on the final head commit:
+
+- Static contract and unit suite: 490 passed, 0 failed.
+- Static regression suite: 471 passed, 0 failed.
+- JavaScript module syntax checks: passed.
+- Browser-only deployment build: passed.
+- Responsive contracts: passed.
+- Full browser QA: every system page passed responsive viewport checks, keyboard navigation checks, service-worker offline reload and local outbox persistence checks.
+- Non-production catalog preview workflow: passed.
+
 ## Deployment boundary
 
 This branch does not merge to `main`, apply a permanent production migration, publish GitHub Pages, or change Supabase production data. The migration is included in the pull request for review and later application as part of the approved merge/deployment process.
