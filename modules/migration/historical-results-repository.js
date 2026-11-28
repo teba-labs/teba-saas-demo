@@ -90,7 +90,8 @@ export async function importHistoricalResults({
     test_code: test.test_code, test_name_snapshot: test.test_name_snapshot,
     source_test_key: test.source_test_key, result_status: test.result_status || 'uncertain',
     parameters_count: Number(test.parameters_count) || 0,
-    results_count: Number(test.results_count) || 0
+    results_count: Number(test.results_count) || 0,
+    parameter_names: test.parameter_names || [], missing_parameter_names: test.missing_parameter_names || []
   }))).filter(row => row.historical_visit_id);
   for (let offset = 0; offset < visitTestRows.length; offset += 100) {
     const chunk = visitTestRows.slice(offset, offset + 100);
