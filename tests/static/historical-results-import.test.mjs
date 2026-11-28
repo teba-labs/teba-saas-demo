@@ -78,6 +78,10 @@ test('historical results are opt-in in reception and results screens', async () 
   assert.match(resultsScript, /historicalPatientCache/);
   assert.ok(resultsScript.includes("state.tenant.id+':'+state.branch.id+':'+"));
   assert.match(resultsScript, /مطابقة كود التحليل أو اسمه/);
+  assert.match(resultsScript, /historicalResultEntries\(row\.result_data\)/);
+  assert.match(resultsScript, /data-param-code/);
+  assert.match(resultsScript, /مقارنة البارامترات المطابقة/);
+  assert.match(resultsScript, /لم تُدخل بعد/);
   const receptionScript = await readFile(new URL('../../assets/js/reception.js', import.meta.url), 'utf8');
   assert.match(reception, /newPatientHistoricalSuggestions/);
   assert.match(receptionScript, /searchPotentialHistoricalRecords/);
