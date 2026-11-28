@@ -5,7 +5,7 @@ const uniqueMap=(rows,idField,issues,label)=>{
  const groups=new Map();
  for(const row of rows){const id=clean(row[idField]);if(!id)continue;const list=groups.get(id)||[];list.push(row);groups.set(id,list);}
  const map=new Map();
- for(const [id,list] of groups){if(list.length!==1){issues.ambiguousIds++;issues.samples.push(label+' '+id+' يظهر '+list.length+' مرات');continue;}map.set(id,list[0]);}
+ for(const [id,list] of groups){if(list.length!==1){issues.ambiguousIds++;if(issues.samples.length<30)issues.samples.push(label+' '+id+' يظهر '+list.length+' مرات');continue;}map.set(id,list[0]);}
  return map;
 };
 function unpackPayload(raw){
