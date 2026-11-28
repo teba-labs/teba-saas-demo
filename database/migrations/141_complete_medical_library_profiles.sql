@@ -382,12 +382,12 @@ set parameter_code='METANEPHRINE',parameter_name='Metanephrine',unit='ug/24h',va
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='METANEPHRINES';
 insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
-select t.id,'METANEPHRINE_TOTAL','Total metanephrines','ug/24h','numeric',
- jsonb_build_array(jsonb_build_object('lower',182,'upper',762,'unit','ug/24h')),'[]'::jsonb,1,true,'manual',
+select t.id,'NORMETANEPHRINE_24H','Normetanephrine','ug/24h','numeric',
+ jsonb_build_array(jsonb_build_object('lower',128,'upper',484,'unit','ug/24h')),'[]'::jsonb,1,true,'manual',
  jsonb_build_object('section','24-hour urine metanephrines'),'curated','populated_reference','numeric_decimal'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='METANEPHRINES'
-and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code='METANEPHRINE_TOTAL');
+and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code='NORMETANEPHRINE_24H')
 
 -- Calculated urine ratios expose the measured inputs and the calculated output separately.
 update public.master_catalog_parameters p
@@ -414,7 +414,7 @@ and not exists(select 1 from public.master_catalog_parameters p where p.master_t
 
 update public.master_catalog_parameters p
 set parameter_code='UPCR_PROTEIN',parameter_name='Urine total protein',unit='mg/L',value_type='numeric',
- reference_ranges=jsonb_build_array(jsonb_build_object('lower',0,'upper',150,'unit','mg/24h')),
+ reference_ranges='[]'::jsonb,
  result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='PROTEIN_CREAT';
