@@ -5,6 +5,7 @@ const migration=await readFile(new URL('database/migrations/069_owner_financial_
 const weightMigration=await readFile(new URL('database/migrations/070_owner_financial_test_cost_weights.sql',root),'utf8');
 const indexMigration=await readFile(new URL('database/migrations/071_owner_financial_archive_fk_indexes.sql',root),'utf8');
 const activationMigration=await readFile(new URL('supabase/migrations/20261128154529_owner_financial_row_activation.sql',root),'utf8');
+const annualProtectionMigration=await readFile(new URL('supabase/migrations/20261128161000_owner_financial_annual_period_protection.sql',root),'utf8');
 const repository=await readFile(new URL('dashboard/owner-financial-repository.js',root),'utf8');
 const ui=await readFile(new URL('assets/js/dashboard-financial-import.js',root),'utf8');
 const dashboard=await readFile(new URL('assets/js/dashboard.js',root),'utf8');
@@ -22,6 +23,8 @@ assert.match(activationMigration,/pending_approval boolean not null default fals
 assert.match(activationMigration,/activate_owner_financial_import_period/);
 assert.match(activationMigration,/private\.is_tenant_owner/);
 assert.match(activationMigration,/is not distinct from r\.item_name/);
+assert.match(annualProtectionMigration,/__taiba_period_granularity/);
+assert.match(annualProtectionMigration,/security invoker/);
 assert.equal((migration.match(/force row level security/g)||[]).length,4);
 assert.match(migration,/private\.is_tenant_owner\(tenant_id\)/);
 assert.match(migration,/foreign key \(batch_id,tenant_id\)/);
@@ -41,6 +44,8 @@ assert.match(ui,/detectFinancialHeader/);
 assert.match(engine,/detectFinancialHeader/);
 assert.match(engine,/classifyFinancialSheet/);
 assert.match(engine,/analyzeFinancialWorkbook/);
+assert.match(engine,/period_granularity/);
+assert.match(ui,/annualYears/);
 assert.match(engine,/inferFinancialMetric/);
 assert.match(ui,/scanEntireWorkbook/);
 assert.match(ui,/importEntireWorkbook/);
