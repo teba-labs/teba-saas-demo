@@ -271,7 +271,7 @@ select m.id,m.master_code,m.canonical_name,
    when m.input_mode='positive_negative' then null
    when m.master_code in ('HB','HGB') then 'g/dL'
    when m.master_code in ('HCT','HBA1C') then '%'
-   when m.master_code in ('WBC','TLC','PLT','RBC','NEUT','LYMPH','MONO','EOS','BASO') then '10^3/uL'
+   when m.master_code in ('WBC','TLC','PLT','NEUT','LYMPH','MONO','EOS','BASO') then '10^3/uL'
    when m.master_code in ('ESR') then 'mm/hr'
    when m.master_code='G6PD_QUANT' then 'U/g Hb'
    when m.master_code='EPO' then 'mIU/mL'
