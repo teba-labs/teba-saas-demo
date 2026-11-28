@@ -111,7 +111,7 @@ export async function importHistoricalResults({
     completed_at: new Date().toISOString()
   }).eq('tenant_id', tenantId).eq('id', batch.id);
   if (updateError) throw updateError;
-  return { batchId: batch.id, status, inserted: totalInserted, skipped: totalSkipped, failed, failures, sourceStored: false };
+  return { batchId: batch.id, status, inserted: totalInserted, visitsSaved: visitIds.size, skipped: totalSkipped, failed, failures, sourceStored: false };
 }
 
 /** Historical results are never joined to visits or billing. */
