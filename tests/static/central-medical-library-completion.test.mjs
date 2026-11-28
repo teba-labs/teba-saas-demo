@@ -32,6 +32,10 @@ test('expanded routine profiles have separate result components, not one placeho
 
 test('numeric parameters receive numeric intervals and qualitative parameters receive selectable options', () => {
   assert.match(migration141, /reference_interval_status='populated_reference'/);
+  assert.match(migration141, /tests_catalog_clinical_review_status_check/);
+  assert.match(migration141, /test_parameters_reference_interval_status_check/);
+  assert.match(migration141, /test_parameters_result_input_mode_check/);
+  assert.doesNotMatch(migration141, /result_input_mode='choice'/);
   assert.match(migration141, /clinical_review_status='curated'/);
   assert.match(migration141, /jsonb_build_array\(jsonb_build_object\('lower'/);
   assert.match(migration141, /'Negative','Positive','Equivocal'/);
@@ -44,9 +48,10 @@ test('numeric parameters receive numeric intervals and qualitative parameters re
 });
 
 test('calculated components have executable formulas and their inputs are defined', () => {
-  for (const code of ['ABG_ANION_GAP','UACR_RATIO','UPCR_RATIO']) assert.ok(migration141.includes(code));
+  for (const code of ['ABG_ANION_GAP','UACR_RATIO','UPCR_RATIO','PLASMA_NOREPINEPHRINE','PLASMA_DOPAMINE']) assert.ok(migration141.includes(code));
   assert.match(migration141, /ABG_NA-\(ABG_CL\+ABG_HCO3\)/);
   assert.match(migration141, /UACR_ALBUMIN\/UACR_CREATININE/);
+  assert.match(migration141, /result_source,formula,formula_expression/);
   assert.match(migration141, /UPCR_PROTEIN\/UPCR_CREATININE/);
   assert.match(formula, /parseFormulaExpression/);
   assert.match(formula, /references/);
