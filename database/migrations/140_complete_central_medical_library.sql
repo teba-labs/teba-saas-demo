@@ -178,6 +178,13 @@ update public.master_catalog_tests t
   from derived d
  where t.id=d.id;
 
+-- Correct three legacy test-kind classifications: phospholipid IgG/IgM are
+-- individual assays, while the combined thyroid-antibody order is a two-analyte panel.
+update public.master_catalog_tests
+   set test_kind='individual'
+ where release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1')
+   and master_code in ('PHOSPHOLIPID_IGG','PHOSPHOLIPID_IGM');
+
 -- Source-backed common adult intervals and units. These are suggested intervals,
 -- not universal cutoffs; platform-specific and pediatric/pregnancy intervals must
 -- be confirmed against the local analyzer and reagent insert.
@@ -243,6 +250,7 @@ with target as (
    case
      when category in ('Microbiology') or master_code like '%C_S%' or master_code in ('URINE','STOOL','SEMEN','PLEURAL_EXAM','STONE_ANALYSIS','BLOOD_FILM','POST_COITAL') then 'text'
      when master_code in ('ABO','RH','COOMBS_DIRECT','COOMBS_INDIRECT','COLD_AGGLUTININS','HB_ELECTROPHORESIS','OSMOTIC_FRAGILITY','LP_ELECTROPHORESIS') then 'text'
+     when master_code in ('ANTI_THYROID','PHOSPHOLIPID_IGG','PHOSPHOLIPID_IGM') then 'numeric_decimal'
      when category in ('فيروسات','مناعة','Immunology','Serology') and master_code not in ('ASOT','RF','CRP','HS_CRP','ANA_IF','ANCA_C','ANCA_P','ANA') then 'positive_negative'
      when master_code in ('OCCULT_BLOOD','ACETONE_URINE','OPIATE','AMPHETAMINE','BARBITURATES','BENZODIAZEPINES','TRAMADOL','CANNABINOIDS','CANNABINOIDS_URINE','MORPHINE','ALCOHOL','SCHISTOSOMA_URINE','SICKLING','G6PD_SCREEN') then 'positive_negative'
      when category in ('كبد','كلى','دهون','سكر','Chemistry','Cardiac','Vitamins','هرمونات','Hormones','غدة درقية','دم','Hematology','أورام','Tumor Markers') then 'numeric_decimal'
@@ -271,6 +279,9 @@ select m.id,m.master_code,m.canonical_name,
    when m.master_code='INSULIN_AB' then 'U/mL'
    when m.master_code='FRUCTOSAMINE' then 'umol/L'
    when m.master_code='TRAB' then 'IU/L'
+   when m.master_code='ANTI_THYROID' then 'IU/mL'
+   when m.master_code='PHOSPHOLIPID_IGG' then 'GPL U/mL'
+   when m.master_code='PHOSPHOLIPID_IGM' then 'MPL U/mL'
    when m.master_code='TBG' then 'mg/L'
    when m.master_code='ANTI_THYROID' then 'IU/mL'
    when m.master_code='T3_UPTAKE' then '%'
@@ -337,6 +348,42 @@ select m.id,m.master_code,m.canonical_name,
  m.input_mode,'{}'::jsonb,'[]'::jsonb
 from modes m
 where not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=m.id);
+
+-- Expand the combined thyroid-antibody panel into its two actual analytes.
+-- Assay-specific cutoffs are deliberately expressed as verification guidance, not invented numeric limits.
+update public.master_catalog_parameters p
+   set parameter_code='ANTI_TPO',
+       parameter_name='Anti-Thyroid Peroxidase (Anti-TPO)',
+       unit='IU/mL',
+       unit_ucum='[IU]/mL',
+       value_type='numeric',
+       result_input_mode='numeric_decimal',
+       reference_ranges=jsonb_build_array(jsonb_build_object('text','Use the manufacturer/platform-specific Anti-TPO cutoff and the locally verified interval.')),
+       reference_interval_status='local_verification_required',
+       clinical_review_status='needs_review',
+       clinical_metadata=coalesce(p.clinical_metadata,'{}'::jsonb)||jsonb_build_object('method_notes','Report quantitative Anti-TPO; verify assay-specific cutoff before interpretation.')
+  from public.master_catalog_tests t
+ where p.master_test_id=t.id
+   and t.master_code='ANTI_THYROID'
+   and t.release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1')
+   and p.parameter_code='ANTI_THYROID';
+
+insert into public.master_catalog_parameters(
+ master_test_id,parameter_code,parameter_name,unit,unit_ucum,value_type,decimal_places,
+ reference_ranges,choices,display_order,is_required,result_source,alternate_units,
+ critical_ranges,interpretation_rules,applicability,clinical_metadata,source_references,
+ clinical_review_status,reference_interval_status,result_input_mode,result_config,display_rules
+)
+select t.id,'ANTI_TG','Anti-Thyroglobulin (Anti-Tg)','IU/mL','[IU]/mL','numeric',2,
+ jsonb_build_array(jsonb_build_object('text','Use the manufacturer/platform-specific Anti-Tg cutoff and the locally verified interval.')),
+ '[]'::jsonb,2,true,'manual','[]'::jsonb,'{}'::jsonb,'[]'::jsonb,'{}'::jsonb,
+ jsonb_build_object('method_notes','Report quantitative Anti-Tg; verify assay-specific cutoff before interpretation.'),
+ jsonb_build_array(jsonb_build_object('title','Mayo Clinic Laboratories Test Catalog','organization','Mayo Clinic Laboratories','url','https://www.mayocliniclabs.com/test-catalog/'),jsonb_build_object('title','ARUP Test Directory','organization','ARUP Laboratories','url','https://ltd.aruplab.com/')),
+ 'needs_review','local_verification_required','numeric_decimal','{}'::jsonb,'[]'::jsonb
+from public.master_catalog_tests t
+where t.master_code='ANTI_THYROID'
+  and t.release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1')
+  and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code='ANTI_TG');
 
 -- Refresh release description only; no tenant rows, prices or historical snapshots are touched.
 update public.master_catalog_releases
