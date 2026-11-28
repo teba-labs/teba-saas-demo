@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { importHistoricalResults } from '../../modules/migration/historical-results-repository.js';
+import { readFile } from 'node:fs/promises';
+const repositorySource = await readFile(new URL('../../modules/migration/historical-results-repository.js', import.meta.url), 'utf8');
+const isolatedSource = repositorySource.replace("import { getSupabaseClient } from '../../core/supabase-client.js';", "const getSupabaseClient = () => { throw new Error('No real client in isolated unit tests'); };");
+const isolatedUrl = 'data:text/javascript;base64,' + Buffer.from(isolatedSource).toString('base64');
+const { importHistoricalResults } = await import(isolatedUrl);
 
 function fakeClient({failResultUpsertAt=0}={}){
  const state={batch:null,visits:new Map(),tests:new Map(),results:new Map(),resultUpserts:0};
