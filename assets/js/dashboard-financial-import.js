@@ -51,8 +51,8 @@ async function importEntireWorkbook(){
   catch(e){if(!/سبق استيرادهما|لا توجد صفوف صالحة بعد استبعاد/.test(e.message||''))throw e;}
  }
  if(!importedSheets)throw new Error('لم تُضف صفوف جديدة؛ قد يكون الملف مستوردًا بالفعل أو أن صفوفه غير مكتملة.');
- const periods=[...new Set(scan.records.map(x=>x.period_date).filter(Boolean).map(x=>x.slice(0,7)))].sort();
- pendingWorkbookApproval={fileName:scan.fileName,periods,recordCount:importedRows,batchIds};
+ const periods=[...new Set(scan.records.filter(x=>x.period_granularity!=='year').map(x=>x.period_date).filter(Boolean).map(x=>x.slice(0,7)))].sort();const annualYears=[...new Set(scan.records.filter(x=>x.period_granularity==='year').map(x=>String(x.period_date||'').slice(0,4)).filter(Boolean))].sort();
+ pendingWorkbookApproval={fileName:scan.fileName,periods,annualYears,recordCount:importedRows,batchIds};
  queuedSheetProcessed=new Set(workbook.SheetNames);queueProgress();
  await refreshOwnerFinancialArchive();if(window.__refreshOwnerDashboard)await window.__refreshOwnerDashboard();
  const panel=element('div');panel.className='validationPanel';
@@ -72,8 +72,15 @@ async function approveEntireWorkbook(){
   await saveOwnerMonthApproval({tenantId,month,branchId:null,sourceChoices:choices,reconciliation:{scope:'whole-workbook',fileName:p.fileName,period:month,approvedRows:pending.length,totals:report.totals},notes:'اعتماد ملف كامل: '+p.fileName});
   approved++;totalRows+=pending.length;
  }
+ for(const year of p.annualYears||[]){
+  const rows=await listOwnerFinancialRows({tenantId,from:year+'-01-01',to:year+'-12-31',includePending:true});
+  const pending=rows.filter(x=>x.pending_approval&&x.original_row?.__taiba_period_granularity==='year');if(!pending.length)continue;
+  const januaryPending=rows.filter(x=>x.pending_approval&&String(x.period_date||'').slice(0,7)===year+'-01');
+  if(januaryPending.some(x=>!p.batchIds.includes(x.batch_id)))throw new Error('توجد بيانات معلقة من ملف آخر في يناير '+year+'؛ افصل اعتماد الملفات أولًا.');
+  await activateOwnerFinancialPeriod({tenantId,month:year+'-01',branchId:null,replacePeriod:false});approved++;totalRows+=pending.length;
+ }
  pendingWorkbookApproval=null;await refreshOwnerFinancialArchive();if(window.__refreshOwnerDashboard)await window.__refreshOwnerDashboard();
- note('تم اعتماد الملف بالكامل: '+approved+' فترة و'+totalRows+' صف. بياناته متاحة للداشبورد.');await advanceQueuedImport();
+ note('تم اعتماد الملف بالكامل: '+approved+' فترات/سنوات و'+totalRows+' صف. بياناته متاحة للداشبورد.');await advanceQueuedImport();
 }
 function renderMapping(){
  const sheet=workbook?.Sheets[activeSheet];if(!sheet)return;
@@ -106,7 +113,7 @@ async function importPrepared(mapping,headers,rawRows,branchId,{advance=true,ref
   const sameValues=existingMatch&&Number(existingMatch.amount||0)===Number(x.amount||0)&&Number(existingMatch.quantity||0)===Number(x.quantity||0)&&Number(existingMatch.unit_cost||0)===Number(x.unit_cost||0)&&Number(existingMatch.selling_price||0)===Number(x.selling_price||0)&&Number(existingMatch.weight||0)===Number(x.weight||0)&&String(existingMatch.currency_code||'').toUpperCase()===String(x.currency_code||'').toUpperCase();
   if(existingMatch&&sameValues){skipped.push({row:x._rowNumber,reason:'هذا الصف بالقيم نفسها مستورد بالفعل'});continue;}
   if(existingMatch&&existingMatch.pending_approval){skipped.push({row:x._rowNumber,reason:'يوجد إصدار أحدث غير معتمد لنفس البند؛ راجعه واعتمده أولًا'});continue;}
-  rows.push({branch_id:resolvedBranch,sheet_name:activeSheet,row_number:x._rowNumber,period_date:x.period_date,metric_key:String(x.metric_key).trim(),amount:x.amount,quantity:x.quantity,item_name:x.item_name,category_name:x.category_name,unit_cost:x.unit_cost,selling_price:x.selling_price,weight:x.weight,currency_code:x.currency_code,original_row:Object.fromEntries(headers.map((h,i)=>[String(h||'عمود '+(i+1)),x._original[i]??''])),row_fingerprint:x._fingerprint});existingByKey.set(keyOf({...x,branch_id:resolvedBranch}),{...x,branch_id:resolvedBranch,pending_approval:true});
+  rows.push({branch_id:resolvedBranch,sheet_name:activeSheet,row_number:x._rowNumber,period_date:x.period_date,metric_key:String(x.metric_key).trim(),amount:x.amount,quantity:x.quantity,item_name:x.item_name,category_name:x.category_name,unit_cost:x.unit_cost,selling_price:x.selling_price,weight:x.weight,currency_code:x.currency_code,original_row:{...Object.fromEntries(headers.map((h,i)=>[String(h||'عمود '+(i+1)),x._original[i]??''])),__taiba_period_granularity:x.period_granularity||'month'},row_fingerprint:x._fingerprint});existingByKey.set(keyOf({...x,branch_id:resolvedBranch}),{...x,branch_id:resolvedBranch,pending_approval:true});
  }
  if(!rows.length)throw new Error('لا توجد صفوف صالحة بعد استبعاد التكرارات والتعارضات.');
  const dates=rows.map(x=>x.period_date).filter(Boolean).sort();const fileHash=await digest(await file.arrayBuffer());const batch=await createOwnerFinancialBatch({tenantId,fileName:file.name,fileSha256:fileHash+':'+activeSheet,sourceFileSha256:fileHash,file,sourceLabel:'مسار المحاسب المستقل',periodStart:dates[0]||null,periodEnd:dates.at(-1)||null,mappingSnapshot:{sheet:activeSheet,headers,mapping},sheetSummary:[{name:activeSheet,rows:rows.length,classification:classifyFinancialSheet({headers,mapping,rows}).type}],rows,rowsTotal:preparedRows.length,rowsSkipped:skipped.length});
