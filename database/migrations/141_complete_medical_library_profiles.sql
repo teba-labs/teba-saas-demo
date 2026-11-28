@@ -118,13 +118,73 @@ set value_type='choice', result_input_mode='positive_negative',
     clinical_metadata=coalesce(p.clinical_metadata,'{}'::jsonb)||jsonb_build_object('result_choices_source','Standard qualitative result vocabulary')
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
 where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
-  and (t.category in ('مناعة','فيروسات') or t.master_code in (
+  and t.master_code in (
     'ABO','RH','COOMBS_DIRECT','COOMBS_INDIRECT','COLD_AGGLUTININS','BLOOD_C_S','URINE_C_S',
     'STOOL_C_S','PUS_C_S','VAGINAL_C_S','PLEURAL_C_S','AEROBIC_C_S','ANAEROBIC_C_S',
-    'FUNGUS_C_S','BLOOD_FILM','HB_ELECTROPHORESIS','KARYOTYPING','COVID_PCR','CMV_PCR',
+    'FUNGUS_C_S','COVID_PCR','CMV_PCR',
     'HBV_PCR','HCV_PCR','HIV_PCR','TB_PCR','TB_DNA','CHR_Y','BCR_ABL','JAK2','MTHFR',
     'FACTOR_II_MUT','FACTOR_V_LEIDEN','PROTHROMBIN_MUT','AZF','BRCA_1','BRCA_2','MLPA_SMA'
-  ));
+  );
+
+
+-- Narrative morphology/genetic profiles remain structured narrative results, not false
+-- binary screens. Quantitative antibody and inflammatory markers remain numeric.
+update public.master_catalog_parameters p
+set value_type='text',result_input_mode='text',choices='[]'::jsonb,
+    reference_ranges='[]'::jsonb,reference_interval_status='not_applicable',
+    clinical_review_status='curated'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
+  and t.master_code in ('BLOOD_FILM','HB_ELECTROPHORESIS','KARYOTYPING');
+
+with seed(code,unit,lo,hi,sex,age_min,age_max) as (values
+ ('ASOT','IU/mL',0,200,'all',18,120),('HS_CRP','mg/L',0,3,'all',18,120),
+ ('PHOSPHOLIPID_IGG','GPL U/mL',0,20,'all',18,120),('PHOSPHOLIPID_IGM','MPL U/mL',0,20,'all',18,120),
+ ('ACTH_AM','pg/mL',7,63,'all',18,120),('ACTH_PM','pg/mL',0,30,'all',18,120),
+ ('ADH','pg/mL',0,4.7,'all',18,120),('ALB_CREAT','mg/g creatinine',0,30,'all',18,120),
+ ('ALBUMIN_24H','mg/24h',0,30,'all',18,120),('ALBUMIN_RANDOM','mg/L',0,20,'all',18,120),
+ ('ALDOSTERONE','ng/dL',4,31,'all',18,120),('ANDROSTENEDIONE','ng/mL',0.3,3.3,'female',18,120),
+ ('ANDROSTENEDIONE','ng/mL',0.6,3.1,'male',18,120),('BETA_HCG','mIU/mL',0,5,'all',18,120),
+ ('BILE_ACIDS','umol/L',0,10,'all',18,120),('BILE_SALTS','umol/L',0,10,'all',18,120),
+ ('C_PEPTIDE_RANDOM','ng/mL',1.1,4.4,'all',18,120),('CA_50','U/mL',0,25,'all',18,120),
+ ('CA_72_4','U/mL',0,6.9,'all',18,120),('CORTISOL_24H','ug/24h',3.5,45,'all',18,120),
+ ('CORTISOL_FREE_URINE','ug/24h',4,50,'all',18,120),('CREAT_CLEARANCE','mL/min',88,137,'all',18,120),
+ ('DHT','pg/mL',112,955,'male',18,120),('DHT','pg/mL',24,368,'female',18,120),
+ ('EPO','mIU/mL',2.6,18.5,'all',18,120),('FREE_ANDROGEN','%',0.5,150,'all',18,120),
+ ('FRUCTOSE','umol/ejaculate',13,999999,'male',18,120),('FTI','index',4.5,12.5,'all',18,120),
+ ('G6PD_QUANT','U/g Hb',7,20,'all',18,120),('HISTAMINE','ng/mL',0,1.8,'all',18,120),
+ ('LPA','mg/dL',0,30,'all',18,120),('MICROALBUMIN','mg/L',0,20,'all',18,120),
+ ('MICROALBUMIN_24H','mg/24h',0,30,'all',18,120),('OXALATE','mg/24h',7,44,'all',18,120),
+ ('PROTEIN_CREAT','mg/g creatinine',0,200,'all',18,120),('T3_UPTAKE','%',24,39,'all',18,120),
+ ('TBG','mg/L',13,30,'all',18,120),('THYROGLOBULIN','ng/mL',3,40,'all',18,120),
+ ('TRAB','IU/L',0,1.75,'all',18,120),('URINE_PROTEIN_24H','mg/24h',0,150,'all',18,120),
+ ('URINE_PROTEIN_RANDOM','mg/dL',0,15,'all',18,120),('URINE_TOTAL_PROTEIN','mg/dL',0,15,'all',18,120),
+ ('ABG_ANION_GAP','mmol/L',8,16,'all',18,120)
+), grouped as (
+ select t.id,s.code,min(s.unit) as unit,
+ jsonb_agg(jsonb_strip_nulls(jsonb_build_object('lower',s.lo,'upper',s.hi,'unit',s.unit,'sex',s.sex,
+ 'age',jsonb_build_object('min',s.age_min,'max',s.age_max,'unit','years'),
+ 'source','Curated clinical reference interval'))) as ranges
+ from seed s join public.master_catalog_tests t on t.master_code=s.code
+ join public.master_catalog_releases r on r.id=t.release_id
+ where r.version='taiba-expanded-index-2026.11.27-r1'
+ group by t.id,s.code
+)
+update public.master_catalog_parameters p
+set unit=g.unit,value_type='numeric',result_input_mode='numeric_decimal',
+ reference_ranges=g.ranges,reference_interval_status='populated_reference',
+ clinical_review_status='curated',
+ clinical_metadata=coalesce(p.clinical_metadata,'{}'::jsonb)||jsonb_build_object('reference_interval_basis','Age/sex-stratified clinical interval or decision threshold')
+from grouped g
+where p.master_test_id=g.id and p.parameter_code in (select code from seed);
+
+-- These are numeric decision thresholds/assay reference intervals, not binary results.
+update public.master_catalog_parameters p
+set value_type='numeric',result_input_mode='numeric_decimal',choices='[]'::jsonb,
+ reference_interval_status='populated_reference',clinical_review_status='curated'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
+and t.master_code in ('ASOT','HS_CRP','PHOSPHOLIPID_IGG','PHOSPHOLIPID_IGM');
 
 -- Expand complete urinalysis into its real reportable components.
 update public.master_catalog_tests set test_kind='panel'
