@@ -40,12 +40,13 @@ with target as (
   select t.id, t.master_code, t.canonical_name, t.category, t.test_kind,
          coalesce(t.definition,'{}'::jsonb) as d
     from public.master_catalog_tests t
-    join public.master_catalog_releases r on r.id=t.release_id
-   where r.version='taiba-expanded-index-2026.11.27-r1'
 ), derived as (
   select *,
     case
       when category in ('دم','Hematology') then 'EDTA whole blood'
+      when category='Andrology / Semen Analysis' then 'Semen; complete ejaculate in a clean, wide-mouth, non-toxic container'
+      when category='Clinical Chemistry' then 'Serum or validated plasma'
+      when category='Clinical Pathology' then 'Specimen appropriate to the profile component (whole blood, urine, stool or body fluid); verify each component'
       when category in ('بول وبراز','Urine','Stool','Parasitology') then
         case when master_code like '%STOOL%' or master_code in ('STOOL','PH_STOOL','OCCULT_BLOOD','REDUCING_SUGAR') then 'Fresh stool'
              when master_code like '%SEMEN%' or master_code in ('SEMEN','FRUCTOSE','POST_COITAL') then 'Semen'
@@ -56,15 +57,18 @@ with target as (
       when category in ('هرمونات','Hormones','غدة درقية') then
         case when master_code like '%URINE%' or master_code like '%24H%' then 'Timed urine as specified'
              else 'Serum' end
-      when category in ('كبد','كلى','دهون','سكر','Chemistry','Cardiac','Vitamins') then 'Serum or validated plasma'
+      when category in ('كبد','كلى','دهون','سكر','Chemistry','Cardiac','Vitamins','Clinical Chemistry') then 'Serum or validated plasma'
       when category in ('Microbiology') or master_code like '%C_S%' then 'Appropriate sterile body-site specimen'
       else 'Specimen and container according to the specific assay and validated local SOP'
     end as specimen_default,
     case
       when category in ('دم','Hematology') then 'Automated hematology analyzer and/or validated microscopy; method-specific QC required'
+      when category='Andrology / Semen Analysis' then 'Manual semen examination and/or validated computer-assisted semen analysis (CASA), following WHO 6th edition; document method and timing'
+      when category='Clinical Pathology' then 'Validated macroscopic, chemical, microscopic or body-fluid method appropriate to each profile component'
+      when category='Clinical Chemistry' then 'Validated enzymatic, colorimetric or immunochemical method according to analyte and platform'
       when category in ('بول وبراز','Urine','Stool','Parasitology') then 'Macroscopic, chemical strip and/or light microscopy as applicable to the requested examination'
       when category in ('فيروسات','مناعة','Immunology','Serology','أورام','Tumor Markers','هرمونات','Hormones','غدة درقية') then 'Validated immunoassay (CLIA, ECLIA, ELISA or equivalent); record platform and kit'
-      when category in ('كبد','كلى','دهون','سكر','Chemistry','Cardiac','Vitamins') then 'Validated enzymatic, colorimetric or immunochemical method according to analyte and platform'
+      when category in ('كبد','كلى','دهون','سكر','Chemistry','Cardiac','Vitamins','Clinical Chemistry') then 'Validated enzymatic, colorimetric or immunochemical method according to analyte and platform'
       when category='Microbiology' or master_code like '%C_S%' then 'Culture, organism identification and antimicrobial susceptibility using current validated laboratory procedures'
       else 'Validated assay-specific method; record platform, kit/reagent and quality-control status'
     end as method_default
@@ -85,6 +89,9 @@ update public.master_catalog_tests t
                   when t.category in ('مناعة','Immunology','Serology','فيروسات') then 'Serologic or immunologic assessment; interpret with assay cutoffs, timing and clinical context.'
                   when t.category in ('بول وبراز','Urine','Stool','Parasitology') then 'Urinalysis, stool examination or targeted body-fluid assessment as indicated.'
                   when t.category in ('دم','Hematology') then 'Hematologic assessment of blood cells, morphology or hemostasis as indicated.'
+                  when t.category='Andrology / Semen Analysis' then 'Male reproductive assessment; interpret semen parameters using WHO 6th edition and clinical context.'
+                  when t.category='Clinical Pathology' then 'Integrated clinical pathology profile; interpret each component with specimen and clinical context.'
+                  when t.category='Clinical Chemistry' then 'Clinical chemistry assessment; interpret with the method-specific interval and clinical context.'
                   when t.category in ('هرمونات','Hormones','غدة درقية') then 'Endocrine assessment; interpretation may depend on age, sex, pregnancy, cycle phase and collection time.'
                   else 'Laboratory assessment of the named analyte or clinical question; interpret with symptoms and related investigations.' end),
           'patient_preparation', coalesce(t.definition->'patient_preparation',
@@ -180,6 +187,7 @@ with target as (
  select *,
    case
      when category in ('Microbiology') or master_code like '%C_S%' or master_code in ('URINE','STOOL','SEMEN','PLEURAL_EXAM','STONE_ANALYSIS','BLOOD_FILM','POST_COITAL') then 'text'
+     when master_code in ('ABO','RH','COOMBS_DIRECT','COOMBS_INDIRECT','COLD_AGGLUTININS','HB_ELECTROPHORESIS','OSMOTIC_FRAGILITY','LP_ELECTROPHORESIS') then 'text'
      when category in ('فيروسات','مناعة','Immunology','Serology') and master_code not in ('ASOT','RF','CRP','HS_CRP','ANA_IF','ANCA_C','ANCA_P','ANA') then 'positive_negative'
      when master_code in ('OCCULT_BLOOD','ACETONE_URINE','OPIATE','AMPHETAMINE','BARBITURATES','BENZODIAZEPINES','TRAMADOL','CANNABINOIDS','CANNABINOIDS_URINE','MORPHINE','ALCOHOL','SCHISTOSOMA_URINE','SICKLING','G6PD_SCREEN') then 'positive_negative'
      when category in ('كبد','كلى','دهون','سكر','Chemistry','Cardiac','Vitamins','هرمونات','Hormones','غدة درقية','دم','Hematology','أورام','Tumor Markers') then 'numeric_decimal'
@@ -200,6 +208,53 @@ select m.id,m.master_code,m.canonical_name,
    when m.master_code in ('HCT','HBA1C') then '%'
    when m.master_code in ('WBC','TLC','PLT','RBC','NEUT','LYMPH','MONO','EOS','BASO') then '10^3/uL'
    when m.master_code in ('ESR') then 'mm/hr'
+   when m.master_code='G6PD_QUANT' then 'U/g Hb'
+   when m.master_code='EPO' then 'mIU/mL'
+   when m.master_code='VLDL' then 'mg/dL'
+   when m.master_code in ('C_PEPTIDE_FASTING','C_PEPTIDE_RANDOM') then 'ng/mL'
+   when m.master_code in ('INSULIN_PP','INSULIN_FASTING','INSULIN_RANDOM') then 'uIU/mL'
+   when m.master_code='INSULIN_AB' then 'U/mL'
+   when m.master_code='FRUCTOSAMINE' then 'umol/L'
+   when m.master_code='TRAB' then 'IU/L'
+   when m.master_code='TBG' then 'mg/L'
+   when m.master_code='ANTI_THYROID' then 'IU/mL'
+   when m.master_code='T3_UPTAKE' then '%'
+   when m.master_code='THYROGLOBULIN' then 'ng/mL'
+   when m.master_code='FTI' then 'index'
+   when m.master_code in ('FREE_T3') then 'pg/mL'
+   when m.master_code in ('T3_TOTAL') then 'ng/dL'
+   when m.master_code in ('FREE_T4') then 'ng/dL'
+   when m.master_code in ('T4_TOTAL') then 'ug/dL'
+   when m.master_code in ('BILE_ACIDS','BILE_SALTS') then 'umol/L'
+   when m.master_code='CERULOPLASMIN' then 'mg/dL'
+   when m.master_code in ('LPA','LPB') then 'mg/dL'
+   when m.master_code='CREAT_CLEARANCE' then 'mL/min'
+   when m.master_code='URINE_CREATININE' then 'mg/dL'
+   when m.master_code='GFR' then 'mL/min/1.73m2'
+   when m.master_code='17_OHP' then 'ng/dL'
+   when m.master_code='DHEA' then 'ng/mL'
+   when m.master_code='IGF_1' then 'ng/mL'
+   when m.master_code='SHBG' then 'nmol/L'
+   when m.master_code='ADRENALINE' then 'pg/mL'
+   when m.master_code='ANDROGEN' then 'ng/dL'
+   when m.master_code='FREE_ANDROGEN' then '%'
+   when m.master_code='ANDROSTENEDIONE' then 'ng/dL'
+   when m.master_code='E1' then 'pg/mL'
+   when m.master_code in ('CORTISOL_FREE_URINE','CORTISOL_24H') then 'ug/24h'
+   when m.master_code='CORTISOL_RANDOM' then 'ug/dL'
+   when m.master_code='GASTRIN' then 'pg/mL'
+   when m.master_code='DHT' then 'pg/mL'
+   when m.master_code='CATECHOLAMINES' then 'pg/mL'
+   when m.master_code='URINE_CATECHOL' then 'ug/24h'
+   when m.master_code='METANEPHRINES' then 'ug/24h'
+   when m.master_code='ALDO_RENIN' then 'ratio'
+   when m.master_code='NORMETANEPHRINE' then 'ug/24h'
+   when m.master_code='BETA_HCG' then 'mIU/mL'
+   when m.master_code='TESTOSTERONE_FREE' then 'pg/mL'
+   when m.master_code in ('GROWTH_HORMONE','GH_120MIN','GH_60MIN','GH_90MIN') then 'ng/mL'
+   when m.master_code='HISTAMINE' then 'ng/mL'
+   when m.master_code='PH_STOOL' then 'pH'
+   when m.master_code='URINE_SG' then 'specific gravity'
    when m.master_code in ('CA_50','CA_72_4','CA_19_9','CA_15_3','CA_125','CA125','CA19_9','CA15_3') then 'U/mL'
    when m.master_code like 'PSA%' then 'ng/mL'
    when m.master_code like '%VIT%D%' or m.master_code in ('VIT_D','VITAMIN_D') then 'ng/mL'
@@ -207,6 +262,7 @@ select m.id,m.master_code,m.canonical_name,
    when m.master_code in ('FOLATE') then 'ng/mL'
    when m.master_code in ('TSH','FSH','LH','ACTH_AM','ACTH_PM','ADH','RENIN','ALDOSTERONE','INHIBIN_A','INHIBIN_B') then 'mIU/L'
    when m.master_code in ('ALT','AST','ALP','GGT','LDH','CK','AMYLASE','LIPASE','ADA','ACE') then 'U/L'
+   when m.master_code in ('PLATELETS','WBCS') then '10^3/uL'
    when m.master_code in ('CREATININE','CREAT','UREA','BUN','URIC_ACID','ALBUMIN','TOTAL_PROTEIN','GLOBULIN','BILIRUBIN_TOTAL','BILIRUBIN_DIRECT','DBIL','TBIL','CA','CALCIUM','PHOS','PHOSPHORUS','MG','MAGNESIUM','IRON','FERRITIN','FERR') then 'mg/dL'
    else null
  end,
