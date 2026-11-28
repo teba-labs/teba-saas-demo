@@ -44,6 +44,7 @@ const ENTITY_FIELDS = {
     ['test_name','اسم التحليل',false,['test_name','test name','analysis','اسم التحليل','التحليل']],
     ['test_code','كود التحليل',false,['test_code','code','كود التحليل','الكود']],
     ['result_value','النتيجة',false,['result','result value','value','النتيجة','القيمة']],
+    ['parameter_name','اسم البارامتر / المكوّن',false,['parameter','parameter name','analyte','component','parameter_code','اسم البارامتر','البارامتر','المكوّن','المكون','العنصر']],
     ['unit','الوحدة',false,['unit','units','الوحدة']],
     ['reference_range','المدى المرجعي',false,['reference range','reference_range','normal range','المدى المرجعي','الرينج','القيم الطبيعية']],
     ['raw_payload','النتيجة الخام / JSON',false,['results_data','results','result data','raw payload','النتائج الخام','بيانات النتائج']],
