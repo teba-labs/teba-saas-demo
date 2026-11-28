@@ -9,7 +9,7 @@ A flexible historical-finance recovery path for independent laboratories. The im
 - PDF/OCR and guaranteed interpretation of arbitrary handwritten/free-form documents are not supported yet.
 
 ## Workbook-wide inspection
-- The user uploads one workbook; all worksheets are scanned together.
+- The user can select one or several workbooks. Each workbook is scanned as a whole, all its worksheets are summarized together, then the queue advances to the next workbook after approval.
 - Header detection scans the first 100 rows and prefers recognized financial labels.
 - The inspection summary reports sheet count, extracted records, issues, likely duplicates, excluded aggregate rows, empty sheets and the detected date range.
 - Each sheet gets a suggested classification and column mapping. The owner may override mappings sheet by sheet before rerunning the full scan.
