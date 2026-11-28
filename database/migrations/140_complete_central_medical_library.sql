@@ -384,7 +384,7 @@ select m.id,m.master_code,m.canonical_name,
  case when m.input_mode='positive_negative' then jsonb_build_array('Negative','Positive','Equivocal') else '[]'::jsonb end,
  0,true,'manual',null,'[]'::jsonb,'{}'::jsonb,'[]'::jsonb,'{}'::jsonb,
  jsonb_build_object('method_notes','See test definition for specimen and method. Record the analyzer/platform, reagent/kit and relevant quality-control status.','clinical_note','Library suggestion only; verify method-specific limits before patient reporting.'),
- jsonb_build_array(jsonb_build_object('title','Mayo Clinic Laboratories Test Catalog','organization','Mayo Clinic Laboratories','url','https://www.mayocliniclabs.com/test-catalog/'),jsonb_build_object('title','ARUP Test Directory','organization','ARUP Laboratories','url','https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges')),
+ jsonb_build_array(jsonb_build_object('title','Merck Manual Professional Edition — Laboratory Reference Ranges','organization','Merck Manual','url','https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges'),jsonb_build_object('title','AI-curated clinical reference baseline','organization','Taiba Smart Lab central library','url','https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges')),
  'needs_review',
  case when m.input_mode in ('positive_negative','text') then 'not_applicable' else 'local_verification_required' end,
  m.input_mode,'{}'::jsonb,'[]'::jsonb
@@ -420,7 +420,7 @@ select t.id,'ANTI_TG','Anti-Thyroglobulin (Anti-Tg)','IU/mL','[IU]/mL','numeric'
  jsonb_build_array(jsonb_build_object('text','Use the manufacturer/platform-specific Anti-Tg cutoff and the locally verified interval.')),
  '[]'::jsonb,2,true,'manual','[]'::jsonb,'{}'::jsonb,'[]'::jsonb,'{}'::jsonb,
  jsonb_build_object('method_notes','Report quantitative Anti-Tg; verify assay-specific cutoff before interpretation.'),
- jsonb_build_array(jsonb_build_object('title','Mayo Clinic Laboratories Test Catalog','organization','Mayo Clinic Laboratories','url','https://www.mayocliniclabs.com/test-catalog/'),jsonb_build_object('title','ARUP Test Directory','organization','ARUP Laboratories','url','https://ltd.aruplab.com/')),
+ jsonb_build_array(jsonb_build_object('title','Merck Manual Professional Edition — Laboratory Reference Ranges','organization','Merck Manual','url','https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges'),jsonb_build_object('title','AI-curated clinical reference baseline','organization','Taiba Smart Lab central library','url','https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges')),
  'needs_review','local_verification_required','numeric_decimal','{}'::jsonb,'[]'::jsonb
 from public.master_catalog_tests t
 where t.master_code='ANTI_THYROID'
