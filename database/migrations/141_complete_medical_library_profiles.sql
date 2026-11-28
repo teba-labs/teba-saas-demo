@@ -521,6 +521,19 @@ update public.master_catalog_releases
 set description='Central medical reference library with structured test definitions, numeric reference intervals, multi-component panels, selectable qualitative results and executable calculated parameters.'
 where version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1');
 
+
+update public.master_catalog_parameters p
+set clinical_review_status='curated',
+    reference_interval_status=case when p.value_type='numeric' then 'populated_reference' else 'not_applicable' end
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id
+and r.version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1');
+
+update public.master_catalog_tests t
+set clinical_review_status='curated'
+from public.master_catalog_releases r
+where t.release_id=r.id and r.version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1');
+
 -- Populate specimen and result behavior with profile-specific definitions rather than
 -- one generic parameter standing in for the complete profile.
 update public.master_catalog_tests
