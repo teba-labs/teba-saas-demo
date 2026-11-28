@@ -165,7 +165,7 @@ async function prepareHistoricalSheet(sheet,button){
    const mappingSignature=await sheetMappingSignature(sheet);
    const result=await importHistoricalResults({tenantId:state.tenantId,branchId:state.branchId,userId:state.userId,file:state.file,fileSha256:state.result.sha256,sheetName:sheet.name,mappingSignature,mappingSnapshot:{sheet_name:sheet.name,column_mapping:mapping,mapping_signature:mappingSignature},sheetSummary,records,visits,onProgress:progress=>{approve.textContent='جارٍ حفظ النتائج المنظمة: '+progress.processed.toLocaleString('ar-EG')+' / '+progress.total.toLocaleString('ar-EG');}});
    const signature=await sheetHeaderSignature(sheet.headers);await saveHistoricalImportTemplate({tenantId:state.tenantId,branchId:state.branchId,userId:state.userId,sheetName:sheet.name,headerSignature:signature,headers:sheet.headers,entityType:'historical_results',columnMapping:mapping});
-   note('تم حفظ الدفعة '+result.batchId+' — أضيف '+result.inserted+'، تكرر وتُخطّي '+result.skipped+'، فشل '+result.failed+'. الحالة: '+result.status,result.failed>0);
+   note('تم حفظ الدفعة '+result.batchId+' — أضيف '+result.visitsSaved+' زيارة تاريخية و'+result.inserted+' نتيجة، وتكرر/تُخطّي '+result.skipped+'، وفشل '+result.failed+'. الحالة: '+result.status,result.failed>0);
    approve.textContent='تم الاعتماد';
   }catch(error){note(error.message||'تعذر اعتماد النتائج التاريخية.',true);approve.disabled=false;approve.textContent='إعادة محاولة الاعتماد';}
  });
