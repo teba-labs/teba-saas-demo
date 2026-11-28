@@ -11,7 +11,7 @@ test('central medical library enrichment is additive and idempotent', () => {
   assert.match(migration, /taiba-expanded-index-2026\.11\.27-r1/);
   assert.match(migration, /v_missing < 400/);
   assert.match(migration, /not exists\s*\(select 1 from public\.master_catalog_parameters/i);
-  assert.match(migration, /on every remaining name-index entry/i);
+  assert.match(migration, /to every remaining name-index entry/i);
   assert.match(migration, /master_catalog_parameters/);
   assert.doesNotMatch(migration, /\bdelete\s+from\s+public\.(?:tests_catalog|test_parameters|test_prices|tenants|patients|visits|financial_ledger)/i);
   assert.doesNotMatch(migration, /\b(?:insert|update|delete)\s+into?\s+public\.(?:test_prices|financial_ledger|visits|patients)\b/i);
