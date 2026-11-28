@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historicalResultEntries } from '../../modules/results/historical-display.js';
+import { historicalResultEntries, historicalResultReportRows } from '../../modules/results/historical-display.js';
 
 test('legacy historical parameter values are presented as readable label/value rows', () => {
   const rows = historicalResultEntries({
@@ -66,5 +66,22 @@ test('missing vertical parameters are recovered from the historical visit manife
   assert.deepEqual(rows, [
     { label: 'Hb', value: '12.1 g/dL' },
     { label: 'WBC', value: 'غير متوفر في المصدر' },
+  ]);
+});
+
+
+test('historical report rows preserve structured parameter values, units, and ranges', () => {
+  const rows = historicalResultReportRows({
+    format: 'legacy-historical-v2',
+    parameters: {
+      Hb: { value: '12.1', unit: 'g/dL', reference_range: '12–16' },
+      WBC: { value: '6.2', units: '10^9/L', range: '4–11' },
+      Platelets: '',
+    },
+  });
+  assert.deepEqual(rows, [
+    { parameter: 'Hb', result: '12.1', unit: 'g/dL', referenceRange: '12–16' },
+    { parameter: 'WBC', result: '6.2', unit: '10^9/L', referenceRange: '4–11' },
+    { parameter: 'Platelets', result: 'غير متوفر في المصدر', unit: '', referenceRange: '' },
   ]);
 });
