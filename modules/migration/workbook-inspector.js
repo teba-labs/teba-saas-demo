@@ -40,6 +40,7 @@ const ENTITY_FIELDS = {
   ]},
   historical_results: { label: 'نتائج تاريخية للمرضى', fields: [
     ['patient_name','اسم المريض',true,['patient_name','patient name','full name','اسم المريض','الاسم']],
+    ['patient_source_id','كود المريض في الملف القديم',false,['patient id','patient code','legacy patient id','record number','رقم المريض','كود المريض','كود الملف','رقم الملف']],
     ['result_date','تاريخ الزيارة / النتيجة',true,['result_date','visit date','date','تاريخ الزيارة','التاريخ','تاريخ التحليل']],
     ['test_name','اسم التحليل',false,['test_name','test name','analysis','اسم التحليل','التحليل']],
     ['test_code','كود التحليل',false,['test_code','code','كود التحليل','الكود']],
