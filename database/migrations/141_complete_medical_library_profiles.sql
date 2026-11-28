@@ -575,7 +575,7 @@ select t.id,c.code,c.name,'',c.kind,'[]'::jsonb,c.options,c.ord,false,'manual',
  jsonb_build_object('section','Culture and antimicrobial susceptibility','entry_hint','Enter organism identification, semiquantitative growth and susceptibility findings for the isolated organism.'),
  'curated','not_applicable','text'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join culture_parts c
-where r.version='taiba-expanded-index-2026.11.27-r1'
+where r.version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1')
 and t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S')
 and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=c.code);
 
