@@ -12,7 +12,7 @@ import { publishReportVersion, correctVisitResultWithFlag, recordLocalWorkCopyDe
 import { getLabAssetPublicUrl } from '../../modules/settings/assets-repository.js';
 import { listVisitAttachments, uploadVisitAttachment, createAttachmentDownloadUrl } from '../../modules/files/repository.js';
 import { listHistoricalResults } from '../../modules/migration/historical-results-repository.js';
-import { historicalResultEntries, renderHistoricalResultValues } from '../../modules/results/historical-display.js';
+import { historicalResultEntries, historicalResultReportRows, renderHistoricalResultValues } from '../../modules/results/historical-display.js';
 import { listCultureResults, saveCultureIsolate, saveCultureSusceptibility } from '../../modules/results/culture-repository.js';
 
 const $ = (id) => document.getElementById(id);
@@ -880,8 +880,8 @@ async function printVisitReport(visitId, win, { autoPrint = true } = {}) {
   )).join('');
   const groupedTestSections = (individualHtml ? '<section class="report-group individual-report"><h2>INDIVIDUAL TESTS</h2>' + individualHtml + '</section>' : '') + profileHtml;
   const historicalSections=selectedHistoricalRows.map(row=>{
-    const payload=row.result_data||{},parameters=payload.parameters&&typeof payload.parameters==='object'?Object.entries(payload.parameters):[];
-    const resultLines=parameters.length?parameters.map(([name,value])=>'<tr><td>'+escapeHtml(firstEnglishReportLabel([payload.parameter_names_en?.[name],payload.english_parameter_names?.[name]],'Parameter'))+'</td><td>'+escapeHtml(value)+'</td><td>'+escapeHtml(payload.unit||'')+'</td><td>'+escapeHtml(formatReferenceRange(normalizeReferenceRangePayload(payload.reference_range)))+'</td></tr>').join(''):'<tr><td>'+escapeHtml(firstEnglishReportLabel([row.test_code,row.test_code_snapshot],'Historical Test'))+'</td><td>'+escapeHtml(payload.value??payload.raw_original??'-')+'</td><td>'+escapeHtml(payload.unit||'')+'</td><td>'+escapeHtml(payload.reference_range||'')+'</td></tr>';
+    const payload=row.result_data||{},reportRows=historicalResultReportRows(payload);
+    const resultLines=reportRows.length?reportRows.map(entry=>'<tr><td>'+escapeHtml(firstEnglishReportLabel([payload.parameter_names_en?.[entry.parameter],payload.english_parameter_names?.[entry.parameter]],entry.parameter||'Parameter'))+'</td><td>'+escapeHtml(entry.result)+'</td><td>'+escapeHtml(entry.unit)+'</td><td>'+escapeHtml(formatReferenceRange(normalizeReferenceRangePayload(entry.referenceRange)))+'</td></tr>').join(''):'<tr><td>'+escapeHtml(firstEnglishReportLabel([row.test_code,row.test_code_snapshot],'Historical Test'))+'</td><td>-</td><td></td><td></td></tr>';
     return '<section class="test historical-test"><h2>Historical Result — '+escapeHtml(firstEnglishReportLabel([row.test_name_en,row.english_test_name,row.test_code,row.test_code_snapshot],'Historical Test'))+' · '+escapeHtml(row.result_date)+'</h2><table><thead><tr><th>Parameter</th><th>Previous Result</th><th>Previous Unit</th><th>Previous Reference Interval</th></tr></thead><tbody>'+resultLines+'</tbody></table><small>Source: '+escapeHtml(row.source_file_name||'')+' · '+escapeHtml(row.source_sheet_name||'')+' · Row '+escapeHtml(row.source_row_number||'-')+'</small></section>';
   }).join('');
   const performedAt = 'Performed at: ' + (branchNameEn || '-');
