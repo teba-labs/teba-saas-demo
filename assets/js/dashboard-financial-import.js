@@ -102,7 +102,7 @@ function renderMapping(){
 async function digest(buffer){const bytes=await crypto.subtle.digest('SHA-256',buffer);return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function importPrepared(mapping,headers,rawRows,branchId,{advance=true,refresh=true}={}){
  const existing=await listOwnerFinancialRows({tenantId,includePending:true});
- const keyOf=x=>[x.period_date,String(x.metric_key||'').trim().toLocaleLowerCase('ar'),String(x.item_name||'').trim().toLocaleLowerCase('ar'),String(x.category_name||'').trim().toLocaleLowerCase('ar'),String(x.currency_code||'').trim().toUpperCase(),x.branch_id||''].join('|');
+ const keyOf=x=>[x.period_date,x.period_granularity||x.original_row?.__taiba_period_granularity||'month',String(x.metric_key||'').trim().toLocaleLowerCase('ar'),String(x.item_name||'').trim().toLocaleLowerCase('ar'),String(x.category_name||'').trim().toLocaleLowerCase('ar'),String(x.currency_code||'').trim().toUpperCase(),x.branch_id||''].join('|');
  const existingByKey=new Map(existing.map(x=>[keyOf(x),x])),skipped=[],rows=[];
  for(const x of preparedRows){
   const matchedBranch=x.branch_name?branches.find(b=>String(b.name).trim().toLocaleLowerCase('ar')===String(x.branch_name).trim().toLocaleLowerCase('ar')):null;
