@@ -45,3 +45,14 @@ test('vertical legacy parameter rows retain their own unit and reference range',
     { label: 'WBC', value: '6.2 10^9/L · المدى المرجعي: 4–11' },
   ]);
 });
+
+test('empty mapped parameters are shown as missing rather than hidden', () => {
+  const rows = historicalResultEntries({
+    format: 'legacy-historical-v2',
+    parameters: { Hb: '12.1', WBC: '' },
+  });
+  assert.deepEqual(rows, [
+    { label: 'Hb', value: '12.1' },
+    { label: 'WBC', value: 'غير متوفر في المصدر' },
+  ]);
+});
