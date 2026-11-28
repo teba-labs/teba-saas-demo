@@ -1,5 +1,5 @@
 const normalizeName=value=>String(value??'').normalize('NFKC').toLocaleLowerCase('ar').replace(/[\\u064B-\\u065F\\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/[ىي]/g,'ي').replace(/\\s+/g,' ').trim();
-const hasResult=row=>String(row?.result_value??'').trim()!=='' || Object.values(row?.parameter_columns||{}).some(value=>String(value??'').trim()!=='');
+const hasResult=row=>String(row?.result_value??'').trim()!=='' || (String(row?.parameter_name??'').trim()!=='' && String(row?.result_value??'').trim()!=='') || Object.values(row?.parameter_columns||{}).some(value=>String(value??'').trim()!=='');
 
 export function classifyHistoricalVisits(records=[]){
   const groups=new Map();let uncertainRows=0,duplicateRows=0;
@@ -9,7 +9,7 @@ export function classifyHistoricalVisits(records=[]){
     if(!name||!date||!test){uncertainRows++;continue;}
     const key=normalizeName(name)+'|'+date;
     const group=groups.get(key)||{patientName:name,visitDate:date,tests:[],_seen:new Set()};
-    const signature=normalizeName(test)+'|'+JSON.stringify(row?.parameter_columns||{})+'|'+String(row?.result_value??'').trim();
+    const signature=normalizeName(test)+'|'+normalizeName(row?.parameter_name||'')+'|'+JSON.stringify(row?.parameter_columns||{})+'|'+String(row?.result_value??'').trim()+'|'+String(row?.unit??'')+'|'+String(row?.reference_range??'');
     if(group._seen.has(signature)){duplicateRows++;continue;}
     group._seen.add(signature);
     group.tests.push({testName:String(row?.test_name||row?.test_code||'تحليل غير مسمى'),hasResult:hasResult(row),rowNumber:row?._rowNumber??null});
