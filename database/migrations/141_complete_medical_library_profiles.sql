@@ -24,7 +24,7 @@ alter table public.test_parameters
   add constraint test_parameters_reference_interval_status_check
   check (reference_interval_status = any (array['not_applicable','populated_reference','local_verification_required','verified_local']::text[]));
 
-do $
+do $$
 declare v_release uuid;
 begin
   select id into v_release from public.master_catalog_releases
