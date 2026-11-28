@@ -23,8 +23,8 @@ begin
    where t.release_id = v_release_id
      and not exists (select 1 from public.master_catalog_parameters p where p.master_test_id=t.id);
 
-  if v_missing < 400 then
-    raise exception 'Expected at least 400 name-index entries to enrich; found %; refusing unexpected catalog shape.', v_missing;
+  if v_missing > 0 and v_missing < 400 then
+    raise exception 'Expected at least 400 name-index entries on first enrichment or zero on rerun; found %; refusing unexpected catalog shape.', v_missing;
   end if;
 
   update public.master_catalog_releases
