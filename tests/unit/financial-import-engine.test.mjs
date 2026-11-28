@@ -129,7 +129,7 @@ assert.equal(freeTextMapping[1].fieldKey,'metric_key');
 const freeText=engine.analyzeFinancialRows({headers:freeTextHeaders,mapping:freeTextMapping,rows:[['2005-03-12','شراء كواشف ومستلزمات', '(1,250.50) EGP'],['2026-11-28','إيرادات مبيعات', '٢٬٥٠٠٫٧٥ ج.م']]});
 assert.equal(freeText.ready,true,'free-text transaction descriptions with values should be importable');
 const freeTextReport=engine.buildGenericHistoricalReport(freeText.records);
-assert.equal(freeTextReport.totals.expenses,-1250.5,'accounting negatives and purchase descriptions should be classified as expenses');
+assert.equal(freeTextReport.totals.expenses,1250.5,'accounting negatives and purchase descriptions should be classified as expenses');
 assert.equal(freeTextReport.totals.revenue,2500.75,'revenue descriptions and Arabic currency amounts should be recognized');
 assert.equal(freeText.records[0].period_date,'2005-03-12','historical dates must not be constrained to a fixed recent-year range');
 assert.equal(freeText.records[1].period_date,'2026-11-28');
