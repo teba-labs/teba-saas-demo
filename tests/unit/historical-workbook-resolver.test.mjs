@@ -9,7 +9,7 @@ const makeSheets=({payload='{"Hb":{"value":"12.5","unit":"g/dL","reference_range
  {name:'Test Results',entityType:'test_results',analysis:{records:includeResults?[{visit_id:'V-1',test_code:'CBC',results_data:payload,created_at:'2024-01-02T10:00:00'}]:[]},headers:['visit_id','test_code','results_data'],columnMapping:[]}
 ];
 
-test('joins patient, visit, visit test and structured JSON parameters only through exact source IDs',()=>{
+test('joins patient, visit, visit test and structured JSON parameters only through exact source IDs',async()=>{
  const result=await resolveHistoricalWorkbookSheets(makeSheets());
  assert.equal(result.ok,true);
  assert.equal(result.summary.includedVisits,1);
@@ -30,7 +30,7 @@ test('joins patient, visit, visit test and structured JSON parameters only throu
  assert.equal(rows[0][unitIndex],'g/dL');
 });
 
-test('preserves visits and tests with no result as explicit blank result rows',()=>{
+test('preserves visits and tests with no result as explicit blank result rows',async()=>{
  const result=await resolveHistoricalWorkbookSheets(makeSheets({includeResults:false}));
  assert.equal(result.summary.includedVisits,1);
  assert.equal(result.summary.includedTests,1);
@@ -39,7 +39,7 @@ test('preserves visits and tests with no result as explicit blank result rows',(
  assert.equal(result.sheet.rawRows[1][result.sheet.headers.indexOf('result_value')],'');
 });
 
-test('does not guess when patient identifiers are duplicated or references are orphaned',()=>{
+test('does not guess when patient identifiers are duplicated or references are orphaned',async()=>{
  const sheets=makeSheets();
  sheets[0].analysis.records.push({source_id:'P-1',name:'Different Synthetic Patient'});
  sheets[1].analysis.records[0].patient_id='P-MISSING';
@@ -50,7 +50,7 @@ test('does not guess when patient identifiers are duplicated or references are o
  assert.equal(result.sheet.rawRows.length,1);
 });
 
-test('rejects malformed result payloads without persisting raw JSON',()=>{
+test('rejects malformed result payloads without persisting raw JSON',async()=>{
  const result=await resolveHistoricalWorkbookSheets(makeSheets({payload:'{broken'}));
  assert.equal(result.issues.invalidPayloads,1);
  assert.equal(result.summary.parsedResultRows,0);
@@ -58,7 +58,13 @@ test('rejects malformed result payloads without persisting raw JSON',()=>{
  assert.equal(result.sheet.rawRows[1][result.sheet.headers.indexOf('result_value')],'');
 });
 
-test('requires all related sheets before attempting a cross-sheet archive join',()=>{
+test('accepts a plain scalar result value from a mapped result-data column',async()=>{
+ const result=await resolveHistoricalWorkbookSheets(makeSheets({payload:'Positive'}));
+ assert.equal(result.summary.parsedResultRows,1);
+ assert.equal(result.sheet.rawRows[1][result.sheet.headers.indexOf('result_value')],'Positive');
+});
+
+test('requires all related sheets before attempting a cross-sheet archive join',async()=>{
  const result=await resolveHistoricalWorkbookSheets(makeSheets().slice(0,3));
  assert.equal(result.ok,false);
  assert.ok(result.missing.includes('test_results'));
