@@ -12,11 +12,11 @@ import { publishReportVersion, correctVisitResultWithFlag, recordLocalWorkCopyDe
 import { getLabAssetPublicUrl } from '../../modules/settings/assets-repository.js';
 import { listVisitAttachments, uploadVisitAttachment, createAttachmentDownloadUrl } from '../../modules/files/repository.js';
 import { listHistoricalResults } from '../../modules/migration/historical-results-repository.js';
-import { renderHistoricalResultValues } from '../../modules/results/historical-display.js';
+import { historicalResultEntries, historicalResultReportRows, renderHistoricalResultValues } from '../../modules/results/historical-display.js';
 import { listCultureResults, saveCultureIsolate, saveCultureSusceptibility } from '../../modules/results/culture-repository.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { context: null, userId: null, tenant: null, branch: null, staff: [], work: [], workPage: 0, workPageSize: 100, workCount: 0, historicalSelections: new Map(), previewedVisits: new Set(), partialPublishedVisits: new Set(), portalEnabled: false, portalConfigKnown: false, reportPreviewHtml: new Map(), deliveryStatus: new Map(), stopBackgroundSync: null };
+const state = { context: null, userId: null, tenant: null, branch: null, staff: [], work: [], workPage: 0, workPageSize: 100, workCount: 0, historicalSelections: new Map(), historicalPatientCache: new Map(), previewedVisits: new Set(), partialPublishedVisits: new Set(), portalEnabled: false, portalConfigKnown: false, reportPreviewHtml: new Map(), deliveryStatus: new Map(), stopBackgroundSync: null };
 window.taibaGetResultsContext=()=>({tenantId:state.tenant?.id,branchId:state.branch?.id,tenantSlug:state.tenant?.slug,tenantName:state.tenant?.name});
 window.taibaGetDirtyResultInputs=()=>[...document.querySelectorAll('[data-param-code]')].filter(input=>input.dataset.resultSource!=='calculated'&&input.value.trim()!==(input.dataset.originalValue??'').trim());
 window.addEventListener('taiba:results-work-refresh',()=>refreshWork().catch(error=>showNotice(error.message||'تعذر تحديث قائمة النتائج.',true)));
@@ -337,6 +337,7 @@ async function renderWork() {
       </section>`;
     }).join('');
     card.innerHTML = `<div class="card-head"><div><h2>${escapeHtml(visitTitle)}</h2><p class="muted">${escapeHtml(group.visit?.visit_work_date ?? '')}</p></div><span class="pill">${group.visit?.local_approval_status === 'local_approval_conflict' ? 'مزامنة محلية متعارضة — راجع مركز المزامنة' : group.visit?.local_approval_status === 'pending_server_validation' ? 'نتائج محلية — بانتظار المزامنة' : state.deliveryStatus.get(visitId)?.delivery_status === 'pending_sync' ? 'تسليم نسخة عمل — بانتظار المزامنة' : state.deliveryStatus.get(visitId)?.delivery_status === 'synced' ? (state.deliveryStatus.get(visitId)?.copy_type === 'published_report_copy' ? 'تم تسجيل تسليم نسخة من التقرير المنشور' : 'تم تسجيل تسليم نسخة عمل') : (isPublished ? 'منشور' : escapeHtml(group.visit?.status ?? 'مفتوح'))}</span></div>${itemsMarkup}
+      <section class="historical-results-panel" data-historical-comparison="${escapeHtml(visitId)}" aria-live="polite"><strong>التاريخ الطبي المعتمد للمريض</strong><p class="muted">تحميل النتائج القديمة للعرض والمقارنة فقط؛ لا تدخل في تقرير الزيارة الحالية تلقائيًا.</p><div class="historical-comparison-content">جارٍ التحقق من وجود نتائج تاريخية…</div></section>
       <div class="actions"><button class="button save-visit-drafts" data-visit-id="${escapeHtml(visitId)}" ${(isPublished || group.visit?.status === 'approved') ? 'disabled' : ''}>حفظ النتائج</button></div>
       <div class="actions"><button class="button button-secondary print-visit-report" data-visit-id="${escapeHtml(visitId)}" ${!isPublished && group.visit?.status !== 'approved' && !hasCompletedTests && !hasAnySavedResults ? 'disabled' : ''}>${canPrintPartial ? 'معاينة وطباعة النتائج المحفوظة' : 'طباعة التقرير بإعدادات المعمل / حفظ PDF'}</button></div>
       ${!isPublished && hasAnySavedResults ? `<div class="actions"><button class="button button-secondary mark-work-copy-delivered" data-visit-id="${escapeHtml(visitId)}" ${state.deliveryStatus.get(visitId)?.delivery_status ? 'disabled' : ''}>تسجيل تسليم نسخة عمل مطبوعة</button></div>` : ''}
@@ -349,6 +350,7 @@ async function renderWork() {
       <div class="attachment-list" data-attachment-list="${escapeHtml(visitId)}"></div>
       <p class="danger-note">اسم المستخدم الذي أجرى التصحيح يُسجل تلقائيًا في سجل المراجعة، ولا يحتاج الفني إلى كتابة سبب للتصحيح.</p>`;
     host.append(card);
+    loadHistoricalComparison(visitId,group.visit?.patients||{});
   }
   host.querySelectorAll('.edit-reference-range').forEach(btn => btn.addEventListener('click', () => editReferenceRange(btn)));
   if(!host.dataset.resultControlsBound){
@@ -597,6 +599,67 @@ function normalizeReferenceRangePayload(value) {
   return value;
 }
 
+async function loadHistoricalComparison(visitId, patient){
+ const host=document.querySelector('[data-historical-comparison="'+CSS.escape(visitId)+'"] .historical-comparison-content');
+ if(!host||host.dataset.loaded==='true')return;
+ host.dataset.loaded='true';
+ if(globalThis.navigator?.onLine===false){host.textContent='يلزم الاتصال لعرض النتائج التاريخية المحفوظة على السحابة.';return;}
+ if(!patient?.id&&!String(patient?.full_name||'').trim()){host.textContent='لا توجد هوية مريض كافية للبحث في التاريخ.';return;}
+ try{
+  const cacheKey=state.tenant.id+':'+state.branch.id+':'+(patient.id||('name:'+String(patient.full_name).normalize('NFKC').toLocaleLowerCase('ar').replace(/\\s+/g,' ').trim()));
+  const cached=state.historicalPatientCache.get(cacheKey);
+  let rows;
+  if(cached){rows=await cached;}
+  else{
+   const pending=(async()=>{
+    const [linked,unlinked]=await Promise.all([
+     patient.id?listHistoricalResults({tenantId:state.tenant.id,branchId:state.branch.id,patientId:patient.id,limit:200}):Promise.resolve([]),
+     listHistoricalResults({tenantId:state.tenant.id,branchId:state.branch.id,search:patient.full_name||'',limit:200})
+    ]);
+    const normalizeHistoricalName=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ').trim();
+    return [...new Map([...linked,...unlinked.filter(row=>!row.patient_id&&normalizeHistoricalName(row.patient_name_snapshot)===normalizeHistoricalName(patient.full_name))].map(row=>[row.id,row])).values()].sort((a,b)=>String(b.result_date).localeCompare(String(a.result_date)));
+   })();
+   state.historicalPatientCache.set(cacheKey,pending);
+   try{rows=await pending;state.historicalPatientCache.set(cacheKey,rows);}
+   catch(error){state.historicalPatientCache.delete(cacheKey);throw error;}
+  }
+  host.replaceChildren();
+  if(!rows.length){host.textContent='لا توجد نتائج تاريخية معتمدة لهذا المريض في الفرع الحالي.';return;}
+  const currentTests=state.work.filter(item=>item.visit_id===visitId);
+  for(const row of rows){
+   const card=document.createElement('article');card.className='historical-result-card';
+   const current=currentTests.find(item=>String(item.test_code_snapshot||'').trim()&&String(item.test_code_snapshot).trim()===String(row.test_code||'').trim())
+    ||currentTests.find(item=>String(item.test_name_snapshot||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/\\s+/g,' ').trim()===String(row.test_name_snapshot||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/\\s+/g,' ').trim());
+   const title=document.createElement('strong');title.textContent=row.test_name_snapshot+' · '+row.result_date;card.append(title);
+   const match=document.createElement('small');match.textContent=current?'مطابقة كود التحليل أو اسمه مع تحليل الزيارة الحالية؛ راجع تفاصيل البارامترات والوحدة والمدى قبل المقارنة.':'نتيجة تاريخية لتحليل آخر — لا توجد مطابقة مؤكدة مع تحاليل الزيارة الحالية.';card.append(match);
+   card.append(renderHistoricalResultValues(row.result_data));
+   if(current){
+    const currentSection=document.querySelector('.parameter[data-test-id="'+CSS.escape(current.id)+'"]');
+    const currentFields=[...(currentSection?.querySelectorAll('[data-param-code]')||[])];
+    const normalizeParameter=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ').trim();
+    const comparisons=historicalResultEntries(row.result_data).map(entry=>({entry,field:currentFields.find(field=>normalizeParameter(field.dataset.paramName)===normalizeParameter(entry.label)||normalizeParameter(field.dataset.paramCode)===normalizeParameter(entry.label))})).filter(item=>item.field);
+    if(comparisons.length){
+     const comparison=document.createElement('div');comparison.className='historical-parameter-comparison';
+     const heading=document.createElement('strong');heading.textContent='مقارنة البارامترات المطابقة مع إدخال الزيارة الحالية';comparison.append(heading);
+     for(const item of comparisons){
+      const line=document.createElement('div');line.className='historical-parameter-comparison-row';
+      const label=document.createElement('span');label.textContent=item.entry.label;
+      const oldValue=document.createElement('span');oldValue.textContent='السابق ('+row.result_date+'): '+item.entry.value;
+      const currentValue=document.createElement('span');
+      const updateCurrent=()=>{currentValue.textContent='الحالي: '+(String(item.field.value||'').trim()||'لم تُدخل بعد')+(item.field.dataset.unit?' '+item.field.dataset.unit:'');};
+      item.field.addEventListener('input',updateCurrent);item.field.addEventListener('change',updateCurrent);updateCurrent();
+      line.append(label,oldValue,currentValue);comparison.append(line);
+     }
+     card.append(comparison);
+    }else{
+     const note=document.createElement('small');note.textContent='تم التعرف على التحليل، لكن لم تتطابق أسماء/أكواد البارامترات حرفيًا؛ راجع تفاصيل النتيجة القديمة يدويًا دون دمج تلقائي.';card.append(note);
+    }
+   }
+   if(row.patient_age_raw){const age=document.createElement('small');age.textContent='العمر وقت النتيجة: '+row.patient_age_raw+' '+(row.patient_age_unit||'');card.append(age);}
+   host.append(card);
+  }
+ }catch(error){host.textContent=error.message||'تعذر تحميل التاريخ الطبي للمريض.';}
+}
 async function loadHistoricalReportPicker(button){
  const visitId=button.dataset.visitId,group=state.work.find(item=>item.visit_id===visitId)?.visits||{};
  const patient=group.patients||{},picker=document.querySelector('[data-historical-picker="'+CSS.escape(visitId)+'"]');
@@ -817,8 +880,8 @@ async function printVisitReport(visitId, win, { autoPrint = true } = {}) {
   )).join('');
   const groupedTestSections = (individualHtml ? '<section class="report-group individual-report"><h2>INDIVIDUAL TESTS</h2>' + individualHtml + '</section>' : '') + profileHtml;
   const historicalSections=selectedHistoricalRows.map(row=>{
-    const payload=row.result_data||{},parameters=payload.parameters&&typeof payload.parameters==='object'?Object.entries(payload.parameters):[];
-    const resultLines=parameters.length?parameters.map(([name,value])=>'<tr><td>'+escapeHtml(firstEnglishReportLabel([payload.parameter_names_en?.[name],payload.english_parameter_names?.[name]],'Parameter'))+'</td><td>'+escapeHtml(value)+'</td><td>'+escapeHtml(payload.unit||'')+'</td><td>'+escapeHtml(formatReferenceRange(normalizeReferenceRangePayload(payload.reference_range)))+'</td></tr>').join(''):'<tr><td>'+escapeHtml(firstEnglishReportLabel([row.test_code,row.test_code_snapshot],'Historical Test'))+'</td><td>'+escapeHtml(payload.value??payload.raw_original??'-')+'</td><td>'+escapeHtml(payload.unit||'')+'</td><td>'+escapeHtml(payload.reference_range||'')+'</td></tr>';
+    const payload=row.result_data||{},reportRows=historicalResultReportRows(payload);
+    const resultLines=reportRows.length?reportRows.map(entry=>'<tr><td>'+escapeHtml(firstEnglishReportLabel([payload.parameter_names_en?.[entry.parameter],payload.english_parameter_names?.[entry.parameter]],entry.parameter||'Parameter'))+'</td><td>'+escapeHtml(entry.result)+'</td><td>'+escapeHtml(entry.unit)+'</td><td>'+escapeHtml(formatReferenceRange(normalizeReferenceRangePayload(entry.referenceRange)))+'</td></tr>').join(''):'<tr><td>'+escapeHtml(firstEnglishReportLabel([row.test_code,row.test_code_snapshot],'Historical Test'))+'</td><td>-</td><td></td><td></td></tr>';
     return '<section class="test historical-test"><h2>Historical Result — '+escapeHtml(firstEnglishReportLabel([row.test_name_en,row.english_test_name,row.test_code,row.test_code_snapshot],'Historical Test'))+' · '+escapeHtml(row.result_date)+'</h2><table><thead><tr><th>Parameter</th><th>Previous Result</th><th>Previous Unit</th><th>Previous Reference Interval</th></tr></thead><tbody>'+resultLines+'</tbody></table><small>Source: '+escapeHtml(row.source_file_name||'')+' · '+escapeHtml(row.source_sheet_name||'')+' · Row '+escapeHtml(row.source_row_number||'-')+'</small></section>';
   }).join('');
   const performedAt = 'Performed at: ' + (branchNameEn || '-');

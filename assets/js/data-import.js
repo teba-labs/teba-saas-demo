@@ -2,6 +2,8 @@ import {getCurrentSession,signInWithEmail} from '../../core/auth/session.js';
 import {loadMyTenantContext} from '../../core/tenant/context.js';
 import {inspectWorkbookFile,getEntityOptions,getEntityFields,suggestColumnMapping,analyzeArchiveSheet,analyzeArchiveRelationships,inspectLegacyDate} from '../../modules/migration/workbook-inspector.js';
 import {findHistoricalPatientCandidates,importHistoricalResults,listHistoricalImportTemplatesForBranch,saveHistoricalImportTemplate} from '../../modules/migration/historical-results-repository.js';
+import {classifyHistoricalVisits} from '../../modules/migration/historical-archive-engine.js';
+import {resolveHistoricalWorkbookSheets} from '../../modules/migration/historical-workbook-resolver.js';
 import {importNewCatalogTests} from '../../modules/migration/catalog-importer.js';
 import {importNewBasePrices} from '../../modules/migration/price-importer.js';
 import {listCatalog,saveCatalogTest,listCurrentBasePrices,addBasePriceIfMissing} from '../../modules/catalog/repository.js';
@@ -10,7 +12,7 @@ function note(message,error=false){$('notice').textContent=message;$('notice').c
 function el(tag,text=''){const n=document.createElement(tag);n.textContent=String(text??'');return n;}
 function makeSelect(options,value){const s=el('select');for(const item of options){const o=el('option',item.label);o.value=item.value;s.append(o);}s.value=value??'';return s;}
 async function start(){const session=await getCurrentSession();if(!session){$('loginPanel').hidden=false;$('workspace').hidden=true;return;}state.userId=session.user?.id||session.data?.user?.id||null;const ctx=await loadMyTenantContext();state.tenants=(ctx.tenants||[]).filter(t=>t.accountType==='owner');if(!state.tenants.length)throw Error('هذه الأداة مخصصة لمالك المعمل فقط.');state.tenantId=state.tenants[0].id;const tenant=state.tenants[0];$('tenantName').textContent=tenant.name;$('historicalBranch').replaceChildren(...(tenant.branches||[]).filter(b=>b.is_active!==false).map(b=>{const o=el('option',b.name);o.value=b.id;return o;}));state.branchId=$('historicalBranch').value||tenant.branches?.[0]?.id||null;$('historicalBranch').addEventListener('change',()=>{state.branchId=$('historicalBranch').value;});$('loginPanel').hidden=true;$('workspace').hidden=false;}
-async function sheetMappingSignature(sheet){const payload=JSON.stringify({headers:(sheet.headers||[]).map(x=>String(x||'').trim()),mapping:sheet.columnMapping||[]});const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload));return [...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join('');}
+async function sheetMappingSignature(sheet){const payload=JSON.stringify({headers:(sheet.headers||[]).map(x=>String(x||'').trim()),mapping:sheet.columnMapping||[],sourceSheets:sheet.sourceSheets||[]});const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload));return [...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join('');}
 async function sheetHeaderSignature(headers){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify((headers||[]).map(x=>String(x||'').trim()))));return [...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join('');}
 async function applySavedSheetTemplates(){
  state.templateStatus={};
@@ -60,7 +62,7 @@ function renderSheet(){
   if(s.entityType==='patients')report.append(el('p','العمر الأصلي ووحدته محفوظان كما وردا في الملف؛ لا نحولهما إلى سنوات تلقائيًا.'));
   if(s.entityType==='visits')report.append(el('p','المدفوع التراكمي لا يتحول إلى دفعة جديدة. يجب مطابقته مع دفتر الحركة قبل أي استيراد.'));
   if(s.entityType==='test_results')report.append(el('p','هذه نتائج تشغيلية قديمة مرتبطة بمعرّفات زيارات؛ لا تُرحّل تلقائيًا ضمن مسار النتائج التاريخية.'));
-  if(s.entityType==='historical_results')report.append(el('p','النتائج التاريخية تُحفظ منفصلة عن الزيارات والفواتير. أعمدة البارامترات المتعددة يمكن ربطها جميعًا بالحقل «بارامتر نتيجة»، ويُحتفظ بالصف الأصلي كاملًا. مطابقة المريض اختيار يدوي فقط.'));
+  if(s.entityType==='historical_results')report.append(el('p','النتائج التاريخية تُحفظ منفصلة عن الزيارات والفواتير. أعمدة البارامترات المتعددة يمكن ربطها جميعًا بالحقل «بارامتر نتيجة». لا يُحفظ ملف المصدر أو الصف الخام. تعرض المعاينة الزيارات المكتملة والجزئية وغير المكتملة قبل اعتماد النتائج الموجودة فقط. مطابقة المريض اختيار يدوي فقط.'));
   report.append(el('h3','ملاحظات فحص الصفوف'));
   if(!s.analysis.issues.length)report.append(el('p','لم تظهر أخطاء من القواعد الحالية في هذه الورقة. هذا لا يعني اعتماد البيانات أو صلاحيتها للاستيراد.'));
   else {const list=el('ul');for(const issue of s.analysis.issues)list.append(el('li',`صف ${issue.rowNumber}: ${issue.message}`));report.append(list);if(s.analysis.issueCount>s.analysis.issues.length)report.append(el('small','تم إظهار أول '+s.analysis.issues.length+' ملاحظة فقط من أصل '+s.analysis.issueCount+'.'));}
@@ -86,6 +88,14 @@ function renderSheet(){
  });
  mapTable.append(mapBody);const mapWrap=el('div');mapWrap.className='tableWrap';mapWrap.append(mapTable);root.append(mapWrap);
  if(s.entityType==='historical_results'){const bulk=el('button','اعتبار كل الأعمدة غير المربوطة بارامترات نتائج');bulk.type='button';bulk.addEventListener('click',()=>{s.columnMapping=s.columnMapping.map(item=>item.fieldKey?item:{...item,fieldKey:'parameter_columns',confidence:'manual'});renderSheet();});root.append(bulk);}
+ const relatedTypes=['patients','visits','visit_tests','test_results'];
+ if(relatedTypes.includes(s.entityType)&&relatedTypes.every(type=>state.result.sheets.some(sheet=>sheet.entityType===type))){
+  const joinedButton=el('button','مراجعة الأرشيف المترابط من جميع الأوراق');
+  joinedButton.type='button';
+  joinedButton.addEventListener('click',()=>prepareHistoricalWorkbook(joinedButton).catch(error=>note(error.message||'تعذر ربط أوراق الأرشيف.',true)));
+  root.append(joinedButton);
+  root.append(el('p','سيتم ربط المريض والزيارة والتحليل والنتائج باستخدام الأكواد الأصلية المتطابقة فقط. أي كود مكرر أو مرجع مفقود سيظهر كاستثناء ولن يُربط بالتخمين.'));
+ }
  if(s.entityType==='historical_results'){
   const historyButton=el('button','مراجعة النتائج التاريخية ومطابقة المرضى');historyButton.type='button';
   historyButton.addEventListener('click',()=>prepareHistoricalSheet(s,historyButton).catch(error=>note(error.message||'تعذرت معاينة النتائج التاريخية.',true)));
@@ -109,6 +119,12 @@ function renderSheet(){
 }
 function stableHistoricalJson(value){if(Array.isArray(value))return value.map(stableHistoricalJson);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableHistoricalJson(value[key])]));return value;}
 function historicalRecordKey(patientKey,resultDate,resultAt,testCode,resultData){const normalized=[patientKey,resultDate,resultAt||'',testCode,JSON.stringify(stableHistoricalJson(resultData||{}))].join('|');return crypto.subtle.digest('SHA-256',new TextEncoder().encode(normalized)).then(bytes=>[...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join(''));}
+async function prepareHistoricalWorkbook(button){
+ const resolved=await resolveHistoricalWorkbookSheets(state.result?.sheets||[]);
+ if(!resolved.ok)throw new Error(resolved.error+(resolved.missing?.length?' الأوراق المطلوبة: '+resolved.missing.join('، '):''));
+ if(!resolved.summary.includedVisits)throw new Error('لم يتم ربط أي زيارة بأكواد مؤكدة. الأكواد المكررة: '+resolved.issues.ambiguousIds+'، الزيارات بلا مريض: '+resolved.issues.orphanVisits+'، التحاليل غير المربوطة: '+resolved.issues.orphanVisitTests+'، النتائج غير المربوطة: '+resolved.issues.orphanResults+'، النتائج غير المفهومة: '+resolved.issues.invalidPayloads+'. لم يتم ترحيل أي سجل.');
+ await prepareHistoricalSheet(resolved.sheet,button);
+}
 async function prepareHistoricalSheet(sheet,button){
  if(navigator.onLine===false)throw new Error('اعتماد النتائج التاريخية يحتاج اتصالًا بالإنترنت.');
  if(!state.branchId||!state.userId||!state.file)throw new Error('اختر فرعًا وسجّل الدخول ثم افحص الملف من جديد.');
@@ -116,35 +132,65 @@ async function prepareHistoricalSheet(sheet,button){
  const patientCol=mapping.filter(x=>x.fieldKey==='patient_name'),dateCol=mapping.filter(x=>x.fieldKey==='result_date');
  if(patientCol.length!==1||dateCol.length!==1)throw new Error('اربط اسم المريض وتاريخ النتيجة مرة واحدة لكل ورقة.');
  const analysis=analyzeArchiveSheet(sheet.rawRows,sheet.headerRowIndex,'historical_results',mapping);
+ const visitClassification=classifyHistoricalVisits(analysis.records.map(row=>({...row,test_name:row.test_name||sheet.name})));
+ const validVisitClassification=visitClassification.visits.filter(visit=>inspectLegacyDate(visit.visitDate).status==='valid');
  if(analysis.duplicateHeaders)throw new Error('توجد عناوين أعمدة مكررة في هذه الورقة؛ صححها أو اختر صف عناوين مختلفًا قبل الاعتماد حتى لا تختلط البارامترات.');
  const prepared=[],rejected=[],seenContent=new Set();
  for(const row of analysis.records){
   const date=inspectLegacyDate(row.result_date),patientName=String(row.patient_name||'').trim();
-  const testName=String(row.test_name||sheet.name||'').trim(),parameters=row.parameter_columns||{};
+  const testName=String(row.test_name||sheet.name||'').trim(),parameters={...(row.parameter_columns||{})};
+  if(row.parameter_name&&String(row.result_value||'').trim())parameters[String(row.parameter_name).trim()]={value:row.result_value,unit:row.unit||null,reference_range:row.reference_range||null};
   if(!patientName){rejected.push({row:row._rowNumber,reason:'اسم المريض فارغ'});continue;}
   if(date.status!=='valid'||!date.isoDate){rejected.push({row:row._rowNumber,reason:date.status==='ambiguous'?'تاريخ ملتبس يحتاج تصحيحًا':'تاريخ غير صالح أو فارغ'});continue;}
   if(!testName){rejected.push({row:row._rowNumber,reason:'اسم التحليل غير موجود'});continue;}
-  if(!String(row.result_value||'').trim()&&!String(row.raw_payload||'').trim()&&!Object.keys(parameters).length){rejected.push({row:row._rowNumber,reason:'لا توجد نتيجة أو بارامترات مربوطة'});continue;}
+  if(!String(row.result_value||'').trim()&&!Object.values(parameters).some(value=>String(value??'').trim())){rejected.push({row:row._rowNumber,reason:'لا توجد قيمة نتيجة منظمة أو بارامترات مربوطة؛ لم نستخدم حمولة المصدر الخام كبديل.'});continue;}
   const testCode=String(row.test_code||('LEGACY-'+testName.toLocaleUpperCase('en').replace(/[^A-Z0-9]+/g,'-').slice(0,48))).trim();
-  const originalCells=sheet.rawRows[row._rowNumber-1]||[],originalRow={};
-  sheet.headers.forEach((header,index)=>{if(String(originalCells[index]??'').trim()!=='')originalRow[String(header||('Column '+(index+1)))]=String(originalCells[index]);});
-  const resultData={format:'legacy-historical-v1',value:row.result_value||null,parameters,unit:row.unit||null,reference_range:row.reference_range||null,raw_original:row.raw_payload||null,raw_result_at:row.result_at||null,raw_age:row.age||null,raw_age_unit:row.age_type||null};
+  const resultData={format:'legacy-historical-v2',value:row.parameter_name?null:(row.result_value||null),parameters,unit:row.parameter_name?null:(row.unit||null),reference_range:row.parameter_name?null:(row.reference_range||null)};
   const duplicateSignature=JSON.stringify([patientName,date.isoDate,testCode,resultData]);if(seenContent.has(duplicateSignature)){rejected.push({row:row._rowNumber,reason:'صف مكرر بنفس المريض والتاريخ والتحليل والنتيجة'});continue;}seenContent.add(duplicateSignature);
   let resultAt=null;if(row.result_at){let candidate=new Date(row.result_at);if(Number.isNaN(candidate.getTime()))candidate=new Date(date.isoDate+'T'+row.result_at);if(!Number.isNaN(candidate.getTime()))resultAt=candidate.toISOString();}
-  prepared.push({patient_name_snapshot:patientName,test_code:testCode,test_name_snapshot:testName,result_date:date.isoDate,result_at:resultAt,result_data:resultData,patient_age_raw:row.age||null,patient_age_unit:row.age_type||null,source_sheet_name:sheet.name,source_row_number:row._rowNumber,source_record_key:null,original_row:originalRow});
+  prepared.push({patient_name_snapshot:patientName,patient_source_id:row.patient_source_id||null,source_visit_id:row.source_visit_id||null,test_code:testCode,test_name_snapshot:testName,result_date:date.isoDate,result_at:resultAt,result_data:resultData,patient_age_raw:row.age||null,patient_age_unit:row.age_type||null,source_sheet_name:row.source_sheet_name||sheet.name,source_row_number:Number(row.source_row_number)||row._rowNumber,source_record_key:null,original_row:{}});
  }
- if(!prepared.length)throw new Error('لا توجد صفوف صالحة. الصفوف المرفوضة: '+rejected.length);
+ if(!prepared.length&&!validVisitClassification.length)throw new Error('لا توجد زيارات أو نتائج تاريخية بتاريخ صالح للحفظ. الصفوف المستبعدة: '+rejected.length);
  const root=$('sheetDetails'),panel=el('section');panel.className='validationPanel';panel.append(el('h3','مراجعة واعتماد النتائج التاريخية'));
  const stats=el('div');stats.className='validationStats';
- for(const [label,value] of [['صفوف مقبولة',prepared.length],['صفوف مرفوضة',rejected.length],['أسماء مرضى مختلفة',new Set(prepared.map(x=>x.patient_name_snapshot)).size]]){const item=el('div');item.append(el('small',label),el('b',value));stats.append(item);}panel.append(stats);
+ for(const [label,value] of [['زيارات مفهومة',visitClassification.counts.visits],['زيارات مكتملة',visitClassification.counts.complete],['زيارات جزئية',visitClassification.counts.partial],['زيارات بلا نتائج',visitClassification.counts.incomplete],['زيارات بتاريخ غير صالح',visitClassification.visits.length-validVisitClassification.length],['صفوف غير مؤكدة',visitClassification.counts.uncertain],['تحاليل مستخرجة',visitClassification.counts.tests],['نتائج موجودة',visitClassification.counts.results],['صفوف مكررة',visitClassification.counts.duplicates],['صفوف قابلة للترحيل',prepared.length],['صفوف مستبعدة',rejected.length],['أسماء مرضى مختلفة',new Set(prepared.map(x=>x.patient_name_snapshot)).size]]){const item=el('div');item.append(el('small',label),el('b',value));stats.append(item);}panel.append(stats);
+ const exceptions=visitClassification.visits.filter(visit=>visit.status!=='complete'||visit.missingResults>0||inspectLegacyDate(visit.visitDate).status!=='valid');
+ if(exceptions.length){
+  const heading=el('h4','مراجعة الاستثناءات والبيانات الناقصة ('+exceptions.length+')');
+  const list=el('ul');
+  exceptions.slice(0,100).forEach(visit=>{
+   const missingTests=visit.tests.filter(test=>test.resultsCount===0).map(test=>test.testName);
+   const missingParams=visit.tests.flatMap(test=>test.missingParameterNames||[]);
+   const details=[];
+   if(missingTests.length)details.push('تحاليل بلا نتائج: '+missingTests.join('، '));
+   if(missingParams.length)details.push('بارامترات ناقصة: '+[...new Set(missingParams)].join('، '));
+   list.append(el('li',visit.patientName+' · '+visit.visitDate+' · '+visit.status+' — '+(details.join('؛ ')||'بيانات تحتاج مراجعة')));
+  });
+  panel.append(heading,list);
+  if(exceptions.length>100)panel.append(el('p','يُعرض أول 100 استثناء هنا؛ إجمالي الاستثناءات '+exceptions.length+'.'));
+ }
+ if(sheet.preflightSummary){
+  const summary=sheet.preflightSummary;
+  panel.append(el('h4','نتيجة الربط بين الأوراق'));
+  panel.append(el('p','الأوراق: '+summary.sourceSheets+' · المرضى: '+summary.patients+' · الزيارات: '+summary.visits+' · تحاليل الزيارات: '+summary.visitTests+' · صفوف النتائج: '+summary.testResults+' · الزيارات المربوطة: '+summary.includedVisits+' · التحاليل المربوطة: '+summary.includedTests+' · تحاليل بلا نتائج: '+summary.missingResultTests+' · قيم نتائج منظمة: '+summary.parsedResultRows));
+ }
+ if(sheet.preflightWarnings){
+  const warning=sheet.preflightWarnings;
+  panel.append(el('h4','مراجع غير مؤكدة أو غير قابلة للربط'));
+  panel.append(el('p','أكواد مكررة: '+warning.ambiguousIds+' · زيارات بلا مريض: '+warning.orphanVisits+' · تحاليل يتعذر ربطها: '+warning.orphanVisitTests+' · نتائج بلا تحليل: '+warning.orphanResults+' · نتائج غير مفهومة: '+warning.invalidPayloads+' · تواريخ غير محددة: '+warning.unresolvedDates));
+  if(warning.samples.length){const list=el('ul');warning.samples.slice(0,30).forEach(sample=>list.append(el('li',sample)));panel.append(list);}
+ }
  if(rejected.length){const list=el('ul');rejected.slice(0,30).forEach(x=>list.append(el('li','صف '+x.row+': '+x.reason)));panel.append(list);}
- const allNames=[...new Set(prepared.map(x=>x.patient_name_snapshot))],names=allNames.slice(0,100);state.patientLinks={};
+ const allNames=[...new Set(validVisitClassification.map(x=>x.patientName))],names=allNames.slice(0,100);state.patientLinks={};
+ const sourceIdsByName=new Map();for(const row of analysis.records){const sourceId=String(row.patient_source_id||'').trim();if(sourceId){const ids=sourceIdsByName.get(row.patient_name)||new Set();ids.add(sourceId);sourceIdsByName.set(row.patient_name,ids);}}
+ const ambiguousNames=new Set([...sourceIdsByName.entries()].filter(([,ids])=>ids.size>1).map(([name])=>name));
  panel.append(el('p','مطابقة المرضى لا تتم تلقائيًا. راجع المرشحين حسب الاسم والعمر وتواريخ الزيارات السابقة، واختر المريض الصحيح أو اترك الاسم محفوظًا كنص تاريخي دون ربط.'));
  if(allNames.length>100)panel.append(el('p','تنبيه: يوجد '+(allNames.length-100)+' اسمًا إضافيًا لن تُعرض له اقتراحات ربط في هذه المراجعة؛ ستُحفظ أسماؤهم كما وردت دون ربط بمريض، ويمكن مراجعتهم لاحقًا.'));
  for(let i=0;i<names.length;i+=10){
   const group=names.slice(i,i+10);
-  const candidates=await Promise.all(group.map(name=>findHistoricalPatientCandidates({tenantId:state.tenantId,branchId:state.branchId,name,limit:8}).catch(()=>[])));
+  const candidates=await Promise.all(group.map(name=>ambiguousNames.has(name)?Promise.resolve([]):findHistoricalPatientCandidates({tenantId:state.tenantId,branchId:state.branchId,name,limit:8}).catch(()=>[])));
   group.forEach((name,index)=>{
+   if(ambiguousNames.has(name)){state.patientLinks[name]=null;const warning=el('div');warning.className='historyMatch';warning.append(el('span',name),el('span','أكثر من كود مريض قديم بهذا الاسم؛ لن نربط السجلات تلقائيًا. راجعها لاحقًا بعد تحديد الهوية.'));panel.append(warning);return;}
    const line=el('label');line.className='historyMatch';const select=el('select');
    const options=[{value:'',label:'بدون ربط بمريض — احتفظ بالاسم فقط'},...candidates[index].map(p=>({value:p.id,label:p.full_name+' · العمر '+(p.age_years??'غير مسجل')+' · آخر زيارات: '+((p.recent_visit_dates||[]).join('، ')||'لا توجد')}))];
    select.append(...options.map(x=>{const o=el('option',x.label);o.value=x.value;return o;}));
@@ -152,17 +198,20 @@ async function prepareHistoricalSheet(sheet,button){
    line.append(el('span',name),select);panel.append(line);
   });
  }
- const approve=el('button','اعتماد ورفع '+prepared.length+' نتيجة تاريخية للسحابة');approve.type='button';
+ const approve=el('button','اعتماد '+visitClassification.counts.visits+' زيارة و'+prepared.length+' نتيجة تاريخية للسحابة');approve.type='button';
  approve.addEventListener('click',async()=>{
-  if(!globalThis.confirm('سيتم حفظ النتائج كبيانات تاريخية منفصلة، مع الاحتفاظ بملف Excel الأصلي. لن تُنشأ زيارات أو فواتير أو حركات مالية، ولن تُستبدل نتائج تشغيلية. هل تعتمد الرفع؟'))return;
-  approve.disabled=true;approve.textContent='جارٍ حفظ الملف والنتائج…';
+  if(!globalThis.confirm('سيتم حفظ النتائج المنظمة فقط كبيانات تاريخية منفصلة. لن يُرفع ملف المصدر أو تُحفظ صفوفه الخام، ولن تُنشأ زيارات أو فواتير أو حركات مالية، ولن تُستبدل نتائج تشغيلية. هل تعتمد؟'))return;
+  approve.disabled=true;approve.textContent='جارٍ حفظ النتائج المنظمة…';
   try{
-   const records=await Promise.all(prepared.map(async row=>{const patient_id=state.patientLinks[row.patient_name_snapshot]||null;const identity=String(row.patient_name_snapshot).normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ').trim()+'|'+String(row.patient_age_raw||'').trim();const source_record_key=await historicalRecordKey(identity,row.result_date,row.result_at,row.test_code,row.result_data);return {...row,patient_id,source_record_key};}));
-   const sheetSummary=[{sheet_name:sheet.name,rows_total:analysis.nonEmptyRows,rows_accepted:prepared.length,rows_rejected:rejected.length}];
+   const normalizePatientName=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('ar').replace(/\s+/g,' ').trim();
+   const visitKeyByPatientDate=new Map(),testKeyByVisitAndCode=new Map();
+   const visits=await Promise.all(validVisitClassification.map(async visit=>{const patient_id=state.patientLinks[visit.patientName]||null;const identity=visit.sourceVisitId?'visit:'+String(visit.sourceVisitId).trim():patient_id?'patient:'+patient_id:visit.patientSourceId?'source:'+String(visit.patientSourceId).trim():'unlinked:'+normalizePatientName(visit.patientName);const source_visit_key=await historicalRecordKey(state.result.sha256,sheet.name,visit.visitDate,identity,{});visitKeyByPatientDate.set((visit.sourceVisitId?'visit:'+String(visit.sourceVisitId).trim():'patient:'+normalizePatientName(visit.patientName)+'|'+String(visit.patientSourceId||'').trim())+'|'+visit.visitDate,source_visit_key);const tests=await Promise.all(visit.tests.map(async test=>{const source_test_key=await historicalRecordKey(source_visit_key,test.testCode,test.testName,'',{});testKeyByVisitAndCode.set(source_visit_key+'|'+normalizePatientName(test.testCode),source_test_key);testKeyByVisitAndCode.set(source_visit_key+'|'+normalizePatientName(test.testName),source_test_key);return {test_code:test.testCode,test_name_snapshot:test.testName,source_test_key,result_status:test.resultsCount===0?'missing':test.resultsCount<test.parameterCount?'partial':test.hasResult?'complete':'uncertain',parameters_count:test.parameterCount,results_count:test.resultsCount,parameter_names:test.parameterNames,missing_parameter_names:test.missingParameterNames};}));return {patient_id,patient_name_snapshot:visit.patientName,patient_source_id:visit.patientSourceId||null,source_visit_id:visit.sourceVisitId||null,visit_date:visit.visitDate,source_visit_key,completeness_status:patient_id?visit.status:'uncertain',tests_count:visit.totalTests,results_count:visit.testsWithResults,tests};}));
+   const records=await Promise.all(prepared.map(async row=>{const patient_id=state.patientLinks[row.patient_name_snapshot]||null;const source_visit_key=visitKeyByPatientDate.get((row.source_visit_id?'visit:'+String(row.source_visit_id).trim():'patient:'+normalizePatientName(row.patient_name_snapshot)+'|'+String(row.patient_source_id||'').trim())+'|'+row.result_date)||null;const source_test_key=testKeyByVisitAndCode.get(source_visit_key+'|'+normalizePatientName(row.test_code))||testKeyByVisitAndCode.get(source_visit_key+'|'+normalizePatientName(row.test_name))||null;const identity=(patient_id?'patient:'+patient_id:'unmatched:'+normalizePatientName(row.patient_name_snapshot)+'|'+String(row.patient_age_raw||'').trim()+'|'+sheet.name+'|'+row.source_row_number)+'|'+(source_visit_key||'');const source_record_key=await historicalRecordKey(identity,row.result_date,row.result_at,row.test_code,row.result_data);return {...row,patient_id,source_visit_key,source_test_key,source_record_key};}));
+   const sheetSummary=[{sheet_name:sheet.name,rows_total:analysis.nonEmptyRows,rows_accepted:prepared.length,rows_rejected:rejected.length,visit_classification:visitClassification.counts,cross_sheet_summary:sheet.preflightSummary||null,cross_sheet_warnings:sheet.preflightWarnings||null,source_sheets:sheet.sourceSheets||[]}];
    const mappingSignature=await sheetMappingSignature(sheet);
-   const result=await importHistoricalResults({tenantId:state.tenantId,branchId:state.branchId,userId:state.userId,file:state.file,fileSha256:state.result.sha256,sheetName:sheet.name,mappingSignature,mappingSnapshot:{sheet_name:sheet.name,column_mapping:mapping,mapping_signature:mappingSignature},sheetSummary,records});
-   const signature=await sheetHeaderSignature(sheet.headers);await saveHistoricalImportTemplate({tenantId:state.tenantId,branchId:state.branchId,userId:state.userId,sheetName:sheet.name,headerSignature:signature,headers:sheet.headers,entityType:'historical_results',columnMapping:mapping});
-   note('تم حفظ الدفعة '+result.batchId+' — أضيف '+result.inserted+'، تكرر وتُخطّي '+result.skipped+'، فشل '+result.failed+'. الحالة: '+result.status,result.failed>0);
+   const result=await importHistoricalResults({tenantId:state.tenantId,branchId:state.branchId,userId:state.userId,file:state.file,fileSha256:state.result.sha256,sheetName:sheet.name,mappingSignature,mappingSnapshot:{sheet_name:sheet.name,column_mapping:mapping,mapping_signature:mappingSignature,source_sheets:sheet.sourceSheets||[]},sheetSummary,records,visits,onProgress:progress=>{approve.textContent='جارٍ حفظ النتائج المنظمة: '+progress.processed.toLocaleString('ar-EG')+' / '+progress.total.toLocaleString('ar-EG');}});
+   if(!sheet.sourceSheets){const signature=await sheetHeaderSignature(sheet.headers);await saveHistoricalImportTemplate({tenantId:state.tenantId,branchId:state.branchId,userId:state.userId,sheetName:sheet.name,headerSignature:signature,headers:sheet.headers,entityType:'historical_results',columnMapping:mapping});}
+   note('تم حفظ الدفعة '+result.batchId+' — أضيف '+result.visitsSaved+' زيارة و'+result.testsSaved+' تحليل تاريخي و'+result.inserted+' نتيجة، وتكرر/تُخطّي '+result.skipped+'، وفشل '+result.failed+'. الحالة: '+result.status,result.failed>0);
    approve.textContent='تم الاعتماد';
   }catch(error){note(error.message||'تعذر اعتماد النتائج التاريخية.',true);approve.disabled=false;approve.textContent='إعادة محاولة الاعتماد';}
  });
