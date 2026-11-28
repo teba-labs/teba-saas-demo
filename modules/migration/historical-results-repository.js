@@ -83,12 +83,31 @@ export async function importHistoricalResults({
     for (const row of saved.data || []) visitIds.set(row.source_visit_key, row.id);
   }
 
+  const visitTestIds = new Map();
+  const visitTestRows = visits.flatMap(visit => (visit.tests || []).map(test => ({
+    tenant_id: tenantId, branch_id: branchId,
+    historical_visit_id: visitIds.get(visit.source_visit_key),
+    test_code: test.test_code, test_name_snapshot: test.test_name_snapshot,
+    source_test_key: test.source_test_key, result_status: test.result_status || 'uncertain',
+    parameters_count: Number(test.parameters_count) || 0,
+    results_count: Number(test.results_count) || 0
+  }))).filter(row => row.historical_visit_id);
+  for (let offset = 0; offset < visitTestRows.length; offset += 100) {
+    const chunk = visitTestRows.slice(offset, offset + 100);
+    const saved = await client.from('historical_visit_tests')
+      .upsert(chunk, { onConflict: 'tenant_id,branch_id,historical_visit_id,source_test_key' })
+      .select('id,source_test_key');
+    if (saved.error) throw saved.error;
+    for (const row of saved.data || []) visitTestIds.set(row.source_test_key, row.id);
+  }
+
   let inserted = 0, skipped = 0, failed = 0;
   const failures = [];
   for (let offset = 0; offset < records.length; offset += 100) {
     const chunk = records.slice(offset, offset + 100).map(row => ({
       tenant_id: tenantId, branch_id: branchId, import_batch_id: batch.id,
       historical_visit_id: visitIds.get(row.source_visit_key) || null,
+      historical_visit_test_id: visitTestIds.get(row.source_test_key) || null,
       patient_id: row.patient_id || null, patient_name_snapshot: row.patient_name_snapshot,
       test_code: row.test_code, test_name_snapshot: row.test_name_snapshot,
       result_date: row.result_date, result_at: row.result_at || null,
@@ -123,7 +142,7 @@ export async function importHistoricalResults({
     completed_at: new Date().toISOString()
   }).eq('tenant_id', tenantId).eq('id', batch.id);
   if (updateError) throw updateError;
-  return { batchId: batch.id, status, inserted, storedTotal: totalInserted, visitsSaved: visitIds.size, skipped, failed, failures, sourceStored: false };
+  return { batchId: batch.id, status, inserted, storedTotal: totalInserted, visitsSaved: visitIds.size, testsSaved: visitTestIds.size, skipped, failed, failures, sourceStored: false };
 }
 
 /** Historical results are never joined to visits or billing. */
