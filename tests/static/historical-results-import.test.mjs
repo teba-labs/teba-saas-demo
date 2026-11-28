@@ -43,7 +43,7 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(repository, /historical_visit_test_id/);
   assert.match(importer, /missing_parameter_names:test\.missingParameterNames/);
   assert.match(importer, /testsSaved/);
-  assert.match(importer, /const visits=await Promise\.all\(visitClassification\.visits/);
+  assert.match(importer, /const visits=await Promise\.all\(validVisitClassification/);
   assert.match(importer, /!prepared\.length&&!visitClassification\.visits\.length/);
   assert.match(repository, /records.length > 100000/);
   assert.match(repository, /client: injectedClient = null/);
@@ -52,6 +52,7 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(importer, /progress.processed.toLocaleString/);
   assert.match(importer, /legacy-historical-v2/);
   assert.match(importer, /resolveHistoricalWorkbookSheets/);
+  assert.match(importer, /validVisitClassification/);
   assert.match(importer, /مراجعة الأرشيف المترابط من جميع الأوراق/);
   const resolver = await readFile(new URL('../../modules/migration/historical-workbook-resolver.js', import.meta.url), 'utf8');
   assert.match(resolver, /patientsById/);
