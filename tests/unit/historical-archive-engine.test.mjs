@@ -75,3 +75,13 @@ test('historical importer never uploads workbooks or persists raw source rows',a
   assert.equal(importer.includes('raw_original:row.raw_payload'),false);
   assert.match(importer,/legacy-historical-v2/);
 });
+
+
+test('Arabic patient-name normalization removes diacritics and collapses whitespace',()=>{
+  const result=classifyHistoricalVisits([
+    {patient_name:'أحمد  علي',result_date:'2024-09-01',test_code:'CBC',result_value:'12'},
+    {patient_name:'احمد عليَ',result_date:'2024-09-01',test_code:'ALT',result_value:'25'},
+  ]);
+  assert.equal(result.counts.visits,1);
+  assert.equal(result.visits[0].tests.length,2);
+});
