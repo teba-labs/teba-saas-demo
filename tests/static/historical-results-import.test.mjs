@@ -30,7 +30,10 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(repository, /mapping_signature/);
   assert.match(importer, /sheetMappingSignature/);
   assert.match(repository, /from\('historical_import_batches'\)/);
-  assert.match(repository, /storage\.from\('tenant-backups'\)/);
+  assert.doesNotMatch(repository, /storage\.from\('tenant-backups'\)/);
+  assert.match(repository, /storage_path: null/);
+  assert.match(repository, /sourceStored: false/);
+  assert.match(importer, /legacy-historical-v2/);
   assert.match(importer, /confirm\(/);
   assert.match(importer, /source_sheet_name/);
   assert.doesNotMatch(repository, /from\('visits'\)\.insert/);
