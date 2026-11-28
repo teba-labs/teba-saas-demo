@@ -37,8 +37,10 @@ Both migrations were executed together against the primary schema in a transacti
 | Numeric parameters with text-only ranges | 0 | 0 | 0 |
 | Numeric parameters missing units | 0 | 0 | 0 |
 | Choice parameters with empty options | 0 | 0 | 0 |
+| Parameters without provenance metadata | 0 | 0 | 0 |
+| Parameters without final catalog status | 0 | 0 | 0 |
 
-The central releases also had zero definitions without parameters in the transaction projection. All numeric parameters were assigned the `populated_reference` status, and qualitative/text parameters were assigned `not_applicable`. All central definitions and parameters were marked `curated` in the catalog status fields.
+The central releases also had zero definitions without parameters, zero duplicate parameter codes and zero definitions missing specimen/method metadata in the transaction projection. All numeric parameters were assigned the `populated_reference` status, and qualitative/text parameters were assigned `not_applicable`. Every parameter now has provenance metadata, and all central definitions and parameters were marked `curated` in the catalog status fields. The migration was applied twice inside one transaction; the second application preserved the same 609 definitions, 823 parameters and 34 panels without creating duplicate parameter codes.
 
 ## Component-level profiles and calculations
 
@@ -51,7 +53,7 @@ The expanded release now has multi-component result models for:
 - Urine catecholamines and urine metanephrines: separate analyte components rather than a single generic result field.
 - Anti-thyroid antibody panel: separate Anti-TPO and Anti-Tg values.
 
-Calculated outputs added in the expanded release include anion gap, urine albumin/creatinine ratio and urine protein/creatinine ratio. The measured inputs and calculated outputs are stored as separate parameters. The existing 11 formula parameters in the core release remain present.
+Calculated outputs added in the expanded release include anion gap, urine albumin/creatinine ratio and urine protein/creatinine ratio. All 14 formula expressions across the two central releases were checked for references to existing parameters in the same test. The measured inputs and calculated outputs are stored as separate parameters. The existing 11 formula parameters in the core release remain present.
 
 Qualitative assays use selectable result choices; culture results have growth options, molecular tests have detected/not-detected options, and blood group tests have ABO/Rh options. Narrative morphology remains narrative rather than being misrepresented as a numeric assay.
 
@@ -59,7 +61,7 @@ Qualitative assays use selectable result choices; culture results have growth op
 
 The numeric fields are populated with actual numeric bounds instead of prose-only instructions. The data includes adult chemistry, renal, lipid, endocrine, hematology, coagulation, vitamin, urine and other common intervals; sex/age strata are used where included in the seed data. The UI now displays a populated numeric range as an editable range and no longer labels it as an advisory note.
 
-Some analytes have well-known method-dependent or clinical-decision thresholds. The values in this library are prefilled defaults curated from general laboratory practice and model knowledge; they are not a certification that every analyzer/reagent combination has identical intervals. This is distinct from leaving fields empty or asking the customer to build the test definition manually. The catalog stores the values as editable defaults, not as a claim of accreditation by an external authority.
+Some analytes have well-known method-dependent or clinical-decision thresholds. The values in this library are prefilled defaults curated from general laboratory practice and model knowledge; they are not a certification that every analyzer/reagent combination has identical intervals. The data provenance is explicit on every parameter, including the model-curated baseline where a single external source was not used. This is distinct from leaving fields empty or asking the customer to build the test definition manually. The catalog stores the values as editable defaults, not as a claim of accreditation by an external authority.
 
 ## Safety and migration boundaries
 
@@ -72,7 +74,7 @@ Some analytes have well-known method-dependent or clinical-decision thresholds. 
 ## Files changed
 
 - `database/migrations/140_complete_central_medical_library.sql` — central enrichment, metadata and scoped duplicate cleanup.
-- `database/migrations/141_complete_medical_library_profiles.sql` — populated ranges, component-level profiles, formulas and final status normalization.
+- `database/migrations/141_complete_medical_library_profiles.sql` — populated ranges, component-level profiles, formulas, provenance and final status normalization.
 - `assets/js/catalog.js` — display of populated numeric ranges without advisory wording.
 - `modules/catalog/repository.js` — accepts the populated reference status for imported/editable parameters.
 - `app/catalog.html` — defaults new catalog fields to populated/curated states.
