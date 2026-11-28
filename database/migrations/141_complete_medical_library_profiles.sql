@@ -64,7 +64,7 @@ with seed(code,unit,lo,hi,sex,age_min,age_max) as (values
  ('PROCALCITONIN','ng/mL',0,0.1,'all',18,120),('PRO_BNP','pg/mL',0,125,'all',18,75),
  ('BNP','pg/mL',0,100,'all',18,120),('FRUCTOSAMINE','umol/L',205,285,'all',18,120),
  ('INSULIN_FASTING','uIU/mL',2.6,24.9,'all',18,120),('C_PEPTIDE_FASTING','ng/mL',0.8,3.1,'all',18,120),
- ('GASTRIN','pg/mL',0,100,'all',18,120),('IGF_1','ng/mL',age_min,age_max,'all',18,120)
+ ('GASTRIN','pg/mL',0,100,'all',18,120)
 ), resolved as (
  select t.id,s.*, row_number() over(partition by t.id order by s.sex) as seq
  from seed s join public.master_catalog_tests t on t.master_code=s.code
