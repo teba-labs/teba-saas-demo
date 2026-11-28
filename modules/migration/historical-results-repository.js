@@ -34,6 +34,18 @@ export async function findHistoricalPatientCandidates({ tenantId, branchId, name
   return patients.map(row => ({ ...row, recent_visit_dates: dates.get(row.id) || [] }));
 }
 
+/** Link only rows explicitly confirmed by a branch employee; the RPC validates tenant and branch scope. */
+export async function confirmHistoricalPatientLink({ tenantId, branchId, patientId, historicalResultIds = [] } = {}) {
+  need(tenantId, 'tenantId'); need(branchId, 'branchId'); need(patientId, 'patientId');
+  if (!Array.isArray(historicalResultIds) || !historicalResultIds.length) return 0;
+  const { data, error } = await db().rpc('confirm_historical_patient_link', {
+    p_tenant_id: tenantId, p_branch_id: branchId, p_patient_id: patientId,
+    p_historical_result_ids: historicalResultIds.slice(0, 200)
+  });
+  if (error) throw error;
+  return Number(data || 0);
+}
+
 /** Historical source files remain on the device; only structured result and visit records are stored. */
 export async function importHistoricalResults({
   tenantId, branchId, userId, file, fileSha256, sheetName, mappingSignature, mappingSnapshot = {}, sheetSummary = [], records = [], visits = [], onProgress = null
