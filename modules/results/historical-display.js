@@ -68,3 +68,45 @@ export function renderHistoricalResultValues(resultData, documentRef = document)
   }
   return list;
 }
+
+
+export function historicalResultReportRows(resultData) {
+  const payload = resultData && typeof resultData === 'object' && !Array.isArray(resultData)
+    ? resultData
+    : { value: resultData };
+  const asText = value => {
+    if (value == null || value === '') return '';
+    if (Array.isArray(value)) return value.map(asText).filter(Boolean).join('، ');
+    if (typeof value === 'object') {
+      const primary = value.value ?? value.result ?? value.result_value ?? value.text ?? value.label;
+      return primary != null ? asText(primary) : Object.entries(value).map(([key, item]) => key + ': ' + asText(item)).filter(Boolean).join(' · ');
+    }
+    return String(value);
+  };
+  const rows = [];
+  if (payload.parameters && typeof payload.parameters === 'object' && !Array.isArray(payload.parameters)) {
+    for (const [name, value] of Object.entries(payload.parameters)) {
+      const record = value && typeof value === 'object' && !Array.isArray(value) ? value : { value };
+      const result = record.value ?? record.result ?? record.result_value ?? record.text ?? record.label ?? '';
+      rows.push({
+        parameter: name,
+        result: asText(result) || 'غير متوفر في المصدر',
+        unit: asText(record.unit ?? record.units ?? payload.unit),
+        referenceRange: asText(record.reference_range ?? record.referenceRange ?? record.range ?? payload.reference_range ?? payload.range),
+      });
+    }
+    const existing = new Set(rows.map(row => row.parameter));
+    for (const name of Array.isArray(payload.missing_parameters) ? payload.missing_parameters : []) {
+      if (!existing.has(name)) rows.push({ parameter: name, result: 'غير متوفر في المصدر', unit: '', referenceRange: '' });
+    }
+    return rows;
+  }
+  if (payload.value != null && payload.value !== '') {
+    return [{ parameter: 'Result', result: asText(payload.value), unit: asText(payload.unit), referenceRange: asText(payload.reference_range ?? payload.range) }];
+  }
+  if (payload.raw_original && typeof payload.raw_original === 'object' && !Array.isArray(payload.raw_original)) {
+    return Object.entries(payload.raw_original).filter(([, value]) => value != null && value !== '')
+      .map(([parameter, value]) => ({ parameter, result: asText(value), unit: '', referenceRange: '' }));
+  }
+  return rows;
+}
