@@ -32,7 +32,7 @@ begin
          description = 'Expanded central medical library. Definitions are enriched with specimen, method, preparation, reporting and source metadata; every entry has an editable result parameter. Suggested intervals remain explicitly marked for local method verification and are not clinical approval.'
    where id = v_release_id;
 end
-$;
+$$;
 
 -- Some older core profiles contain duplicate parameter codes. Keep the most
 -- structured row (choices, age/sex intervals, populated units and display order),
