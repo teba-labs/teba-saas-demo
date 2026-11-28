@@ -6,6 +6,7 @@ const root = new URL('../../', import.meta.url);
 const migration = await readFile(new URL('database/migrations/140_complete_central_medical_library.sql', root), 'utf8');
 const repository = await readFile(new URL('modules/catalog/repository.js', root), 'utf8');
 const formula = await readFile(new URL('modules/catalog/formula-engine.js', root), 'utf8');
+const catalogUi = await readFile(new URL('assets/js/catalog.js', root), 'utf8');
 
 test('central medical library enrichment is additive and idempotent', () => {
   assert.match(migration, /taiba-expanded-index-2026\.11\.27-r1/);
@@ -59,4 +60,6 @@ test('existing import flow consumes the enriched published definitions without c
   assert.match(repository, /missing_numeric_ranges/);
   assert.match(formula, /parseFormulaExpression/);
   assert.match(formula, /references/);
+  assert.match(catalogUi, /مدى رقمي متاح وقابل للتعديل/);
+  assert.match(catalogUi, /إرشاد مرجعي يحتاج تحققًا محليًا/);
 });
