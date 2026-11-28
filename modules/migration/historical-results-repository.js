@@ -34,9 +34,9 @@ export async function findHistoricalPatientCandidates({ tenantId, branchId, name
   return patients.map(row => ({ ...row, recent_visit_dates: dates.get(row.id) || [] }));
 }
 
-/** Import batches and source files are owner-only; the original workbook is retained in private storage. */
+/** Historical source files remain on the device; only structured result and visit records are stored. */
 export async function importHistoricalResults({
-  tenantId, branchId, userId, file, fileSha256, sheetName, mappingSignature, mappingSnapshot = {}, sheetSummary = [], records = [], onProgress = null
+  tenantId, branchId, userId, file, fileSha256, sheetName, mappingSignature, mappingSnapshot = {}, sheetSummary = [], records = [], visits = [], onProgress = null
 } = {}) {
   need(tenantId, 'tenantId'); need(branchId, 'branchId'); need(userId, 'userId');
   need(file, 'file'); need(fileSha256, 'fileSha256'); need(sheetName, 'sheetName'); need(mappingSignature, 'mappingSignature');
@@ -63,11 +63,20 @@ export async function importHistoricalResults({
     if (error) throw error;
   }
 
+  const visitIds = new Map();
+  for (let offset = 0; offset < visits.length; offset += 100) {
+    const chunk = visits.slice(offset, offset + 100).map(row => ({ tenant_id: tenantId, branch_id: branchId, patient_id: row.patient_id || null, patient_name_snapshot: row.patient_name_snapshot, visit_date: row.visit_date, import_batch_id: batch.id, source_visit_key: row.source_visit_key, completeness_status: row.completeness_status || 'uncertain', tests_count: Number(row.tests_count) || 0, results_count: Number(row.results_count) || 0, created_by: userId }));
+    const saved = await client.from('historical_visits').upsert(chunk, { onConflict: 'tenant_id,branch_id,source_visit_key' }).select('id,source_visit_key');
+    if (saved.error) throw saved.error;
+    for (const row of saved.data || []) visitIds.set(row.source_visit_key, row.id);
+  }
+
   let inserted = 0, skipped = 0, failed = 0;
   const failures = [];
   for (let offset = 0; offset < records.length; offset += 100) {
     const chunk = records.slice(offset, offset + 100).map(row => ({
       tenant_id: tenantId, branch_id: branchId, import_batch_id: batch.id,
+      historical_visit_id: visitIds.get(row.source_visit_key) || null,
       patient_id: row.patient_id || null, patient_name_snapshot: row.patient_name_snapshot,
       test_code: row.test_code, test_name_snapshot: row.test_name_snapshot,
       result_date: row.result_date, result_at: row.result_at || null,
