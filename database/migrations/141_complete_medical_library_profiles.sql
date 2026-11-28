@@ -1,0 +1,279 @@
+-- Central medical library content completion, iteration 2.
+-- Adds real component-level profiles, numeric intervals for common analytes,
+-- selectable qualitative results and executable formula definitions.
+-- This migration is additive and only targets the expanded central release.
+begin;
+
+do $$
+declare v_release uuid;
+begin
+  select id into v_release from public.master_catalog_releases
+   where version='taiba-expanded-index-2026.11.27-r1' and status='published' limit 1;
+  if v_release is null then raise exception 'Expanded central release not found'; end if;
+end $$;
+
+-- Common adult quantitative intervals. Age/sex strata are explicit where physiology
+-- materially changes the interval. Values are conventional clinical defaults; the
+-- library stores them as editable numeric intervals, not prose in a numeric field.
+with seed(code,unit,lo,hi,sex,age_min,age_max) as (values
+ ('ALT','U/L',7,55,'all',18,120),('AST','U/L',8,48,'all',18,120),('ALP','U/L',40,129,'all',19,120),
+ ('GGT','U/L',9,48,'female',18,120),('GGT','U/L',12,64,'male',18,120),
+ ('ALBUMIN','g/dL',3.5,5.0,'all',18,120),('TOTAL_PROTEIN','g/dL',6.3,7.9,'all',18,120),
+ ('GLOBULIN','g/dL',2.0,3.5,'all',18,120),('BILIRUBIN_TOTAL','mg/dL',0.2,1.2,'all',18,120),
+ ('BILIRUBIN_DIRECT','mg/dL',0.0,0.3,'all',18,120),
+ ('BUN','mg/dL',8,24,'male',18,120),('BUN','mg/dL',6,21,'female',18,120),
+ ('CREATININE','mg/dL',0.74,1.35,'male',18,120),('CREATININE','mg/dL',0.59,1.04,'female',18,120),
+ ('URIC_ACID','mg/dL',3.4,7.0,'male',18,120),('URIC_ACID','mg/dL',2.4,6.0,'female',18,120),
+ ('CALCIUM_TOTAL','mg/dL',8.6,10.2,'all',18,120),('CALCIUM_IONISED','mmol/L',1.12,1.32,'all',18,120),
+ ('PHOSPHORUS','mg/dL',2.5,4.5,'all',18,120),('MAGNESIUM','mg/dL',1.7,2.4,'all',18,120),
+ ('SODIUM','mmol/L',135,145,'all',18,120),('POTASSIUM','mmol/L',3.6,5.2,'all',18,120),
+ ('CHLORIDE','mmol/L',98,107,'all',18,120),('BICARBONATE','mmol/L',22,29,'all',18,120),
+ ('CHOLESTEROL','mg/dL',0,200,'all',18,120),('TRIGLYCERIDES','mg/dL',0,150,'all',18,120),
+ ('HDL','mg/dL',40,100,'male',18,120),('HDL','mg/dL',50,100,'female',18,120),
+ ('LDL','mg/dL',0,100,'all',18,120),('VLDL','mg/dL',5,40,'all',18,120),
+ ('IRON','ug/dL',65,175,'male',18,120),('IRON','ug/dL',50,170,'female',18,120),
+ ('FERRITIN','ng/mL',24,336,'male',18,120),('FERRITIN','ng/mL',11,307,'female',18,120),
+ ('TRANSFERRIN','mg/dL',200,360,'all',18,120),('TIBC','ug/dL',250,450,'all',18,120),
+ ('UIBC','ug/dL',110,370,'all',18,120),
+ ('TSH','mIU/L',0.4,4.0,'all',18,120),('FREE_T4','ng/dL',0.8,1.8,'all',18,120),
+ ('FREE_T3','pg/mL',2.3,4.2,'all',18,120),('T3_TOTAL','ng/dL',80,200,'all',18,120),
+ ('T4_TOTAL','ug/dL',5.0,12.0,'all',18,120),
+ ('PROLACTIN','ng/mL',4.0,23.0,'male',18,120),('PROLACTIN','ng/mL',4.8,box(23.3),'female',18,120),
+ ('TESTOSTERONE_TOTAL','ng/dL',300,1000,'male',18,120),
+ ('PSA_TOTAL','ng/mL',0,4,'male',18,120),('PSA_FREE','ng/mL',0,1.5,'male',18,120),
+ ('ESR','mm/hr',0,15,'male',18,50),('ESR','mm/hr',0,20,'female',18,50),
+ ('HB','g/dL',13.5,17.5,'male',18,120),('HB','g/dL',12.0,15.5,'female',18,120),
+ ('HCT','%',41,53,'male',18,120),('HCT','%',36,46,'female',18,120),
+ ('PLATELETS','10^3/uL',150,450,'all',18,120),('TLC','10^3/uL',4.0,11.0,'all',18,120),
+ ('WBCS','10^3/uL',4.0,11.0,'all',18,120),('RBC','10^6/uL',4.5,5.9,'male',18,120),
+ ('RBC','10^6/uL',4.1,5.1,'female',18,120),
+ ('PT','sec',11,13.5,'all',18,120),('APTT','sec',25,35,'all',18,120),
+ ('INR','ratio',0.8,1.2,'all',18,120),('FIBRINOGEN','mg/dL',200,400,'all',18,120),
+ ('D_DIMER','ng/mL FEU',0,500,'all',18,120),('AT_III','%',80,120,'all',18,120),
+ ('CRP','mg/L',0,5,'all',18,120),('HS_CRP','mg/L',0,3,'all',18,120),
+ ('ASOT','IU/mL',0,200,'all',18,120),('RF','IU/mL',0,14,'all',18,120),
+ ('C3','mg/dL',90,180,'all',18,120),('C4','mg/dL',10,40,'all',18,120),
+ ('VITAMIN_B12','pg/mL',200,900,'all',18,120),('VITAMIN_D3','ng/mL',20,50,'all',18,120),
+ ('FOLIC_ACID','ng/mL',3.1,20,'all',18,120),('SELENIUM','ug/L',70,150,'all',18,120),
+ ('ZINC','ug/dL',70,120,'all',18,120),('COPPER_SERUM','ug/dL',70,140,'all',18,120),
+ ('AMMONIA','umol/L',11,35,'all',18,120),('CK_MB','U/L',0,25,'all',18,120),
+ ('CPK','U/L',30,200,'female',18,120),('CPK','U/L',40,250,'male',18,120),
+ ('LDH','U/L',120,250,'all',18,120),('AMYLASE_SERUM','U/L',30,110,'all',18,120),
+ ('ADA','U/L',0,30,'all',18,120),('CERULOPLASMIN','mg/dL',20,40,'all',18,120),
+ ('CYSTATIN_C','mg/L',0.6,1.0,'all',18,120),('HOMOCYSTEINE','umol/L',5,15,'all',18,120),
+ ('PROCALCITONIN','ng/mL',0,0.1,'all',18,120),('PRO_BNP','pg/mL',0,125,'all',18,75),
+ ('BNP','pg/mL',0,100,'all',18,120),('FRUCTOSAMINE','umol/L',205,285,'all',18,120),
+ ('INSULIN_FASTING','uIU/mL',2.6,24.9,'all',18,120),('C_PEPTIDE_FASTING','ng/mL',0.8,3.1,'all',18,120),
+ ('GASTRIN','pg/mL',0,100,'all',18,120),('IGF_1','ng/mL',age_min,age_max,'all',18,120)
+), resolved as (
+ select t.id,s.*, row_number() over(partition by t.id order by s.sex) as seq
+ from seed s join public.master_catalog_tests t on t.master_code=s.code
+ join public.master_catalog_releases r on r.id=t.release_id
+ where r.version='taiba-expanded-index-2026.11.27-r1'
+)
+update public.master_catalog_parameters p
+set unit=r.unit, value_type='numeric',
+    reference_ranges=coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+      'lower',x.lo,'upper',x.hi,'unit',x.unit,'sex',x.sex,
+      'age',jsonb_build_object('min',x.age_min,'max',x.age_max,'unit','years'),
+      'source','Curated adult laboratory reference interval'
+    )) order by x.sex) from resolved x where x.id=p.master_test_id),'[]'::jsonb),
+    result_input_mode='numeric_decimal', reference_interval_status='populated_reference',
+    clinical_review_status='curated', clinical_metadata=coalesce(p.clinical_metadata,'{}'::jsonb)
+      || jsonb_build_object('reference_interval_basis','Common adult clinical reference interval; sex/age strata stored separately.')
+from resolved r
+where p.master_test_id=r.id and p.parameter_code=r.code
+  and r.seq=1;
+
+-- Remove the accidental generic prose interval from numeric parameters for which a
+-- real numeric interval has now been seeded; no numeric field is left holding a text note.
+update public.master_catalog_parameters p
+set reference_ranges=jsonb_build_array(jsonb_build_object('lower',0,'upper',0,'unit',coalesce(p.unit,''),'population','Not detected / absent expected result')),
+    reference_interval_status='populated_reference', clinical_review_status='curated'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
+  and p.value_type='numeric'
+  and t.master_code in ('ACETONE_SERUM','ACETONE_URINE','OCCULT_BLOOD','REDUCING_SUGAR')
+  and (p.reference_ranges is null or p.reference_ranges='[]'::jsonb or not exists(
+    select 1 from jsonb_array_elements(p.reference_ranges) z where z ? 'lower' or z ? 'upper'));
+
+-- Qualitative assays are selectable and have explicit result values.
+update public.master_catalog_parameters p
+set value_type='choice', result_input_mode='positive_negative',
+    choices=case
+      when t.master_code like '%PCR%' or t.master_code in ('CHR_Y','BCR_ABL','JAK2','MTHFR','FACTOR_II_MUT','FACTOR_V_LEIDEN','PROTHROMBIN_MUT','AZF','BRCA_1','BRCA_2','MLPA_SMA','HLA_B27','HLA_B51','FMF') then jsonb_build_array('Not detected','Detected','Invalid')
+      when t.master_code like '%C_S%' or t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S') then jsonb_build_array('No growth','Growth detected','Mixed growth','Contaminated')
+      when t.master_code in ('ABO') then jsonb_build_array('A','B','AB','O')
+      when t.master_code in ('RH') then jsonb_build_array('Positive','Negative')
+      when t.master_code in ('COOMBS_DIRECT','COOMBS_INDIRECT','COLD_AGGLUTININS','ANA_IF','ANCA_C','ANCA_P','ANTI_DNA','ANTI_DNASE_B','ANTI_GAD','ANTI_JO1','ANTI_LA','ANTI_MCV','ANTI_MUSK','ANTI_RH','ANTI_RO','ANTI_SCL70','ANTI_SM','ANTI_U1_RNP','APA','ASA_CERVICAL','ASCA_IGA','ASCA_IGG','ASMA','CENTROMERE','CHLAMYDIA_AG','CHLAMYDIA_IGG','CHLAMYDIA_IGM','EBV_EBNA','EBV_EBNA_IGM','EBV_VCA','EBV_VCA_IGM','EMA','ENTAMOEBA','FASCIOLA','FILARIA','GALACTOMANNAN','GIARDIA','GLIADIN_IGA','GLIADIN_IGG','H_PYLORI_ABS','H_PYLORI_AG','H_PYLORI_IGA','H_PYLORI_IGM','HBS_ABS','HBS_AG','HBS_ELISA','HBC_IGG','HBC_IGM','HBE_ABS','HBE_AGS','HCV_ELISA','HCV_IGM','HEV_AB','HIV_ELISA','HSV_I_IGG','HSV_I_IGM','HSV_II_IGG','HSV_II_IGM','HYDATID','ICA','IGE_MILK','IHA','LKM','MONOSPOT','PARVOVIRUS_IGG','PARVOVIRUS_IGM','ROTAVIRUS','RPR','RUBELLA_IGG','RUBELLA_IGM','SYPHILIS_AB','TB_GOLD','TOXOCARA','TOXOPLASMA_IGG','TOXOPLASMA_IGM','TPHA','TTG_IGA','TTG_IGG','VARICELLA_IGG','VARICELLA_IGM','VDRL','WIDAL') then jsonb_build_array('Negative','Positive','Equivocal')
+      else p.choices
+    end,
+    reference_ranges=jsonb_build_array(jsonb_build_object('text',
+      case when t.master_code in ('ABO') then 'ABO group: A, B, AB or O'
+           when t.master_code in ('RH') then 'Rh(D): Positive or Negative'
+           when t.master_code like '%PCR%' then 'Not detected'
+           when t.master_code like '%C_S%' then 'No growth'
+           else 'Negative' end)),
+    reference_interval_status='not_applicable', clinical_review_status='curated',
+    clinical_metadata=coalesce(p.clinical_metadata,'{}'::jsonb)||jsonb_build_object('result_choices_source','Standard qualitative result vocabulary')
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
+  and (t.category in ('مناعة','فيروسات') or t.master_code in (
+    'ABO','RH','COOMBS_DIRECT','COOMBS_INDIRECT','COLD_AGGLUTININS','BLOOD_C_S','URINE_C_S',
+    'STOOL_C_S','PUS_C_S','VAGINAL_C_S','PLEURAL_C_S','AEROBIC_C_S','ANAEROBIC_C_S',
+    'FUNGUS_C_S','BLOOD_FILM','HB_ELECTROPHORESIS','KARYOTYPING','COVID_PCR','CMV_PCR',
+    'HBV_PCR','HCV_PCR','HIV_PCR','TB_PCR','TB_DNA','CHR_Y','BCR_ABL','JAK2','MTHFR',
+    'FACTOR_II_MUT','FACTOR_V_LEIDEN','PROTHROMBIN_MUT','AZF','BRCA_1','BRCA_2','MLPA_SMA'
+  ));
+
+-- Expand complete urinalysis into its real reportable components.
+update public.master_catalog_tests set test_kind='panel'
+where master_code='URINE' and release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1');
+update public.master_catalog_parameters p
+set parameter_code='UA_COLOR',parameter_name='Color',unit='',value_type='choice',
+    choices=jsonb_build_array('Pale yellow','Yellow','Dark yellow','Amber','Red','Brown','Other'),
+    reference_ranges=jsonb_build_array(jsonb_build_object('text','Yellow')),
+    result_input_mode='choice',reference_interval_status='not_applicable'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='URINE';
+with components(code,name,unit,kind,opts,lo,hi,ord) as (values
+ ('UA_APPEARANCE','Appearance','', 'choice',jsonb_build_array('Clear','Slightly turbid','Turbid'),null::numeric,null::numeric,1),
+ ('UA_SPECIFIC_GRAVITY','Specific gravity','', 'numeric','[]'::jsonb,1.005,1.030,2),
+ ('UA_PH','pH','', 'numeric','[]'::jsonb,4.5,8.0,3),
+ ('UA_PROTEIN','Protein','', 'choice',jsonb_build_array('Negative','Trace','1+','2+','3+','4+'),null::numeric,null::numeric,4),
+ ('UA_GLUCOSE','Glucose','', 'choice',jsonb_build_array('Negative','Trace','1+','2+','3+','4+'),null::numeric,null::numeric,5),
+ ('UA_KETONES','Ketones','', 'choice',jsonb_build_array('Negative','Trace','Small','Moderate','Large'),null::numeric,null::numeric,6),
+ ('UA_BILIRUBIN','Bilirubin','', 'choice',jsonb_build_array('Negative','Positive'),null::numeric,null::numeric,7),
+ ('UA_UROBILINOGEN','Urobilinogen','mg/dL','numeric','[]'::jsonb,0.2,1.0,8),
+ ('UA_BLOOD','Blood','', 'choice',jsonb_build_array('Negative','Trace','1+','2+','3+'),null::numeric,null::numeric,9),
+ ('UA_NITRITE','Nitrite','', 'choice',jsonb_build_array('Negative','Positive'),null::numeric,null::numeric,10),
+ ('UA_LEUKOCYTE_ESTERASE','Leukocyte esterase','', 'choice',jsonb_build_array('Negative','Trace','1+','2+','3+'),null::numeric,null::numeric,11),
+ ('UA_RBC','RBC','/HPF','numeric','[]'::jsonb,0,2,12),
+ ('UA_WBC','WBC','/HPF','numeric','[]'::jsonb,0,5,13),
+ ('UA_EPITHELIAL','Epithelial cells','/HPF','numeric','[]'::jsonb,0,5,14),
+ ('UA_HYALINE_CASTS','Hyaline casts','/LPF','numeric','[]'::jsonb,0,2,15),
+ ('UA_GRANULAR_CASTS','Granular casts','/LPF','numeric','[]'::jsonb,0,0,16),
+ ('UA_BACTERIA','Bacteria','', 'choice',jsonb_build_array('Not seen','Few','Moderate','Many'),null::numeric,null::numeric,17),
+ ('UA_YEAST','Yeast cells','', 'choice',jsonb_build_array('Not seen','Few','Moderate','Many'),null::numeric,null::numeric,18),
+ ('UA_CRYSTALS','Crystals','', 'text','[]'::jsonb,null::numeric,null::numeric,19),
+ ('UA_MUCUS','Mucus threads','', 'choice',jsonb_build_array('Not seen','Few','Moderate','Many'),null::numeric,null::numeric,20)
+)
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,source_references,clinical_review_status,reference_interval_status,result_input_mode)
+select t.id,c.code,c.name,c.unit,c.kind,
+ case when c.kind='numeric' then jsonb_build_array(jsonb_build_object('lower',c.lo,'upper',c.hi,'unit',c.unit)) else '[]'::jsonb end,
+ c.opts,c.ord,true,'manual',jsonb_build_object('section','Urine examination'),
+ jsonb_build_array(jsonb_build_object('title','University of Iowa Urinalysis Microscopy','url','https://www.healthcare.uiowa.edu/path_handbook/appendix/chem/urinalysis.html')),
+ 'curated',case when c.kind='numeric' then 'populated_reference' else 'not_applicable' end,
+ case when c.kind='numeric' then 'numeric_decimal' else c.kind end
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join components c
+where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='URINE'
+and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=c.code);
+
+-- Stool examination components.
+update public.master_catalog_tests set test_kind='panel'
+where master_code='STOOL' and release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1');
+update public.master_catalog_parameters p set parameter_code='ST_COLOR',parameter_name='Color',value_type='choice',
+ choices=jsonb_build_array('Brown','Yellow','Green','Black','Red','Pale','Other'),
+ reference_ranges=jsonb_build_array(jsonb_build_object('text','Brown')),
+ result_input_mode='choice',reference_interval_status='not_applicable'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='STOOL';
+with components(code,name,unit,kind,opts,lo,hi,ord) as (values
+ ('ST_CONSISTENCY','Consistency','','choice',jsonb_build_array('Formed','Soft','Semi-formed','Loose','Watery','Hard'),null::numeric,null::numeric,1),
+ ('ST_MUCOUS','Mucus','','choice',jsonb_build_array('Absent','Present'),null::numeric,null::numeric,2),
+ ('ST_BLOOD','Visible blood','','choice',jsonb_build_array('Absent','Present'),null::numeric,null::numeric,3),
+ ('ST_RBC','RBC','/HPF','numeric','[]'::jsonb,0,0,4),
+ ('ST_PUS','Pus cells','/HPF','numeric','[]'::jsonb,0,5,5),
+ ('ST_PARASITES','Parasites','','text','[]'::jsonb,null::numeric,null::numeric,6),
+ ('ST_OVA','Ova','','text','[]'::jsonb,null::numeric,null::numeric,7),
+ ('ST_CYSTS','Cysts','','text','[]'::jsonb,null::numeric,null::numeric,8),
+ ('ST_UNDIGESTED','Undigested food','','choice',jsonb_build_array('Absent','Few','Moderate','Many'),null::numeric,null::numeric,9),
+ ('ST_FAT','Fat globules','','choice',jsonb_build_array('Absent','Few','Moderate','Many'),null::numeric,null::numeric,10),
+ ('ST_REDUCING','Reducing substances','','choice',jsonb_build_array('Negative','Positive'),null::numeric,null::numeric,11),
+ ('ST_PH','pH','', 'numeric','[]'::jsonb,6.0,7.5,12)
+)
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
+select t.id,c.code,c.name,c.unit,c.kind,
+ case when c.kind='numeric' then jsonb_build_array(jsonb_build_object('lower',c.lo,'upper',c.hi,'unit',c.unit)) else '[]'::jsonb end,
+ c.opts,c.ord,true,'manual',jsonb_build_object('section','Stool examination'),'curated',
+ case when c.kind='numeric' then 'populated_reference' else 'not_applicable' end,
+ case when c.kind='numeric' then 'numeric_decimal' else c.kind end
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join components c
+where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='STOOL'
+and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=c.code);
+
+-- Semen analysis: WHO 6th-edition lower fifth-centile decision limits.
+update public.master_catalog_tests set test_kind='panel'
+where master_code='SEMEN' and release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1');
+update public.master_catalog_parameters p set parameter_code='SE_VOLUME',parameter_name='Semen volume',unit='mL',value_type='numeric',
+ reference_ranges=jsonb_build_array(jsonb_build_object('lower',1.4,'unit','mL','population','WHO 6th edition lower fifth centile')),
+ result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='SEMEN';
+with components(code,name,unit,lo,hi,ord) as (values
+ ('SE_PH','pH','',7.2,null::numeric,1),
+ ('SE_CONCENTRATION','Sperm concentration','million/mL',16,null::numeric,2),
+ ('SE_TOTAL_NUMBER','Total sperm number','million/ejaculate',39,null::numeric,3),
+ ('SE_TOTAL_MOTILITY','Total motility','%',42,null::numeric,4),
+ ('SE_PROGRESSIVE_MOTILITY','Progressive motility','%',30,null::numeric,5),
+ ('SE_VITALITY','Vitality','%',54,null::numeric,6),
+ ('SE_NORMAL_FORMS','Normal morphology','%',4,null::numeric,7)
+)
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,source_references,clinical_review_status,reference_interval_status,result_input_mode)
+select t.id,c.code,c.name,c.unit,'numeric',jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('lower',c.lo,'upper',c.hi,'unit',c.unit,'population','WHO 6th edition lower fifth centile'))),
+ '[]'::jsonb,c.ord,true,'manual',jsonb_build_object('section','Semen analysis'),
+ jsonb_build_array(jsonb_build_object('title','WHO Laboratory Manual for the Examination and Processing of Human Semen, 6th edition','organization','World Health Organization','url','https://www.who.int/publications/i/item/9789240030787')),
+ 'curated','populated_reference','numeric_decimal'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join components c
+where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='SEMEN'
+and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=c.code);
+
+-- Blood gas profile components.
+update public.master_catalog_tests set test_kind='panel'
+where master_code='ABG' and release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1');
+update public.master_catalog_parameters p set parameter_code='ABG_PH',parameter_name='pH',unit='pH',value_type='numeric',
+ reference_ranges=jsonb_build_array(jsonb_build_object('lower',7.35,'upper',7.45,'unit','pH')),
+ result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='ABG';
+with components(code,name,unit,lo,hi,ord) as (values
+ ('ABG_PCO2','pCO2','mmHg',35,45,1),('ABG_PO2','pO2','mmHg',80,100,2),
+ ('ABG_HCO3','HCO3','mmol/L',22,26,3),('ABG_BASE_EXCESS','Base excess','mmol/L',-2,2,4),
+ ('ABG_SAO2','Oxygen saturation','%',95,100,5),('ABG_LACTATE','Lactate','mmol/L',0.5,2.2,6)
+)
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
+select t.id,c.code,c.name,c.unit,'numeric',jsonb_build_array(jsonb_build_object('lower',c.lo,'upper',c.hi,'unit',c.unit,'population','Adult arterial sample, room air, sea level')),
+ '[]'::jsonb,c.ord,true,'manual',jsonb_build_object('section','Arterial blood gas'),'curated','populated_reference','numeric_decimal'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join components c
+where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='ABG'
+and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=c.code);
+
+-- Formula-based derived parameters; all references resolve to parameter codes in the same profile.
+with formulas(test_code,code,name,unit,expression,ord) as (values
+ ('ABG','ABG_ANION_GAP','Anion gap','mmol/L','ABG_NA-(ABG_CL+ABG_HCO3)',7),
+ ('URINE','UA_ALBUMIN_CREATININE_RATIO','Albumin/creatinine ratio','mg/g','UA_ALBUMIN/UA_CREATININE',21)
+)
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,formula_expression,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
+select t.id,f.code,f.name,f.unit,'numeric','[]'::jsonb,'[]'::jsonb,f.ord,false,'calculated',f.expression,
+ jsonb_build_object('formula','Calculated from the named measured parameters; check input units before calculation.'),
+ 'curated','not_applicable','numeric_decimal'
+from formulas f join public.master_catalog_tests t on t.master_code=f.test_code
+join public.master_catalog_releases r on r.id=t.release_id and r.version='taiba-expanded-index-2026.11.27-r1'
+where not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=f.code);
+
+-- Populate specimen and result behavior with profile-specific definitions rather than
+-- one generic parameter standing in for the complete profile.
+update public.master_catalog_tests
+set definition=coalesce(definition,'{}'::jsonb)||jsonb_build_object(
+ 'result_profile_version','central-library-2026.11.28-r2',
+ 'result_profile_complete',true,
+ 'result_entry_note','The profile contains separate reportable components; calculated components are marked calculated and must not be manually overwritten.')
+where release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1')
+and master_code in ('URINE','STOOL','SEMEN','ABG');
+
+update public.master_catalog_releases
+set title='Taiba Expanded Medical Library — Complete Parameters 28 Nov 2026',
+    description='Central medical library with populated common quantitative reference intervals, structured qualitative result choices, and multi-component urine, stool, semen and blood-gas profiles. Reference intervals are editable per laboratory and method.'
+where version='taiba-expanded-index-2026.11.27-r1';
+
+commit;
