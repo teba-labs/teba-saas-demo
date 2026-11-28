@@ -6,7 +6,7 @@ const MAX_ROWS_PER_SHEET = 100000;
 
 const ENTITY_FIELDS = {
   patients: { label: 'المرضى', fields: [
-    ['source_id','معرّف المريض الأصلي',false,['id','patient id','patient_id','معرف المريض','كود المريض']],
+    ['source_id','معرّف المريض الأصلي',true,['id','patient id','patient_id','معرف المريض','كود المريض']],
     ['name','اسم المريض',true,['name','full name','patient name','patient_name','اسم','اسم المريض','الاسم']],
     ['phone','الهاتف',false,['phone','mobile','telephone','رقم الهاتف','الموبايل','التليفون']],
     ['age','العمر الأصلي',false,['age','العمر']],
@@ -16,7 +16,7 @@ const ENTITY_FIELDS = {
     ['created_at','تاريخ التسجيل',false,['created_at','created at','registration date','تاريخ التسجيل']]
   ]},
   visits: { label: 'الزيارات / الحالات', fields: [
-    ['source_id','رقم الزيارة الأصلي',false,['visit_id','visit id','رقم الزيارة','كود الزيارة']],
+    ['source_id','رقم الزيارة الأصلي',true,['visit_id','visit id','رقم الزيارة','كود الزيارة']],
     ['patient_id','معرّف المريض الأصلي',true,['patient_id','patient id','معرف المريض']],
     ['branch','الفرع',false,['branch','branch_id','branch name','الفرع']],
     ['visit_date','تاريخ الزيارة',true,['visit_date','visit date','date','تاريخ الزيارة','التاريخ']],
@@ -27,14 +27,14 @@ const ENTITY_FIELDS = {
   ]},
   visit_tests: { label: 'تحاليل الزيارة', fields: [
     ['visit_id','رقم الزيارة الأصلي',true,['visit_id','visit id','رقم الزيارة']],
-    ['test_code','كود التحليل',false,['test_code','code','كود التحليل','كود']],
+    ['test_code','كود التحليل',true,['test_code','code','كود التحليل','كود']],
     ['test_name','اسم التحليل',false,['test_name','test name','analysis','اسم التحليل','التحليل']],
     ['price','السعر وقت الزيارة',false,['price_at_time','price','السعر','السعر وقت الزيارة']],
     ['cancelled','ملغي؟',false,['is_cancelled','cancelled','ملغي']]
   ]},
   test_results: { label: 'نتائج التحاليل', fields: [
     ['visit_id','رقم الزيارة الأصلي',true,['visit_id','visit id','رقم الزيارة']],
-    ['test_code','كود التحليل',false,['test_code','code','كود التحليل']],
+    ['test_code','كود التحليل',true,['test_code','code','كود التحليل']],
     ['results_data','بيانات النتائج الخام',true,['results_data','results','result data','النتائج','بيانات النتائج']],
     ['created_at','تاريخ النتيجة',false,['created_at','result date','تاريخ النتيجة']]
   ]},
@@ -42,6 +42,8 @@ const ENTITY_FIELDS = {
     ['patient_name','اسم المريض',true,['patient_name','patient name','full name','اسم المريض','الاسم']],
     ['patient_source_id','كود المريض في الملف القديم',false,['patient id','patient code','legacy patient id','record number','رقم المريض','كود المريض','كود الملف','رقم الملف']],
     ['source_visit_id','كود الزيارة في الملف القديم',false,['visit id','visit_id','legacy visit id','رقم الزيارة','كود الزيارة','رقم الحالة']],
+    ['source_sheet_name','اسم ورقة المصدر',false,['source sheet','sheet name','اسم ورقة المصدر']],
+    ['source_row_number','رقم صف المصدر',false,['source row','row number','رقم صف المصدر']],
     ['result_date','تاريخ الزيارة / النتيجة',true,['result_date','visit date','date','تاريخ الزيارة','التاريخ','تاريخ التحليل']],
     ['test_name','اسم التحليل',false,['test_name','test name','analysis','اسم التحليل','التحليل']],
     ['test_code','كود التحليل',false,['test_code','code','كود التحليل','الكود']],
