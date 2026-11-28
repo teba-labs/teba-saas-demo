@@ -22,7 +22,7 @@ A transaction-only dry run against the primary schema produced:
 | Check | Result |
 |---|---:|
 | Published master definitions | 609 |
-| Master parameter rows | 767 |
+| Master parameter rows | 768 |
 | Definitions without a parameter | 0 |
 | Numeric parameters without a unit | 0 |
 | Numeric parameters without interval guidance | 0 |
