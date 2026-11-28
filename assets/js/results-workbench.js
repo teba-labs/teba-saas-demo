@@ -606,7 +606,7 @@ async function loadHistoricalComparison(visitId, patient){
  if(globalThis.navigator?.onLine===false){host.textContent='يلزم الاتصال لعرض النتائج التاريخية المحفوظة على السحابة.';return;}
  if(!patient?.id&&!String(patient?.full_name||'').trim()){host.textContent='لا توجد هوية مريض كافية للبحث في التاريخ.';return;}
  try{
-  const cacheKey=state.tenant.id+':'+state.branch.id+':+(patient.id||('name:'+String(patient.full_name).normalize('NFKC').toLocaleLowerCase('ar').replace(/\\s+/g,' ').trim()));
+  const cacheKey=state.tenant.id+':'+state.branch.id+':'+(patient.id||('name:'+String(patient.full_name).normalize('NFKC').toLocaleLowerCase('ar').replace(/\\s+/g,' ').trim()));
   const cached=state.historicalPatientCache.get(cacheKey);
   let rows;
   if(cached){rows=await cached;}
