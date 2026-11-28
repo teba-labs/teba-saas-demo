@@ -51,4 +51,7 @@ test('historical results are opt-in in reception and results screens', async () 
   assert.match(resultsScript, /selectedHistoricalIds/);
   assert.match(resultsScript, /historicalSections/);
   assert.match(resultsScript, /select-historical-report/);
+  assert.match(resultsScript, /loadHistoricalComparison/);
+  assert.match(resultsScript, /historicalPatientCache/);
+  assert.match(resultsScript, /مطابقة كود التحليل أو اسمه/);
 });
