@@ -49,27 +49,15 @@ export async function importHistoricalResults({
   if (lookupError) throw lookupError;
   if (existing?.status === 'completed') throw new Error('هذا الملف وهذه الورقة سبق استيرادهما بنجاح لهذا الفرع. رقم الدفعة: ' + existing.id + '. لن نكرر النتائج.');
 
-  const sheetKey = safeFileName(sheetName).replace(/\.xlsx?$/i,'').slice(0,60) || 'sheet';
-  const path = tenantId + '/' + branchId + '/historical-imports/' + fileSha256 + '-' + sheetKey + '-' + mappingSignature.slice(0,12) + '-' + safeFileName(file.name);
   let batch=existing;
   if (!batch) {
-    const { error: uploadError } = await client.storage.from('tenant-backups').upload(path, file, {
-      contentType: file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      cacheControl: '3600', upsert: false
-    });
-    if (uploadError) throw uploadError;
-    try {
-      const { data, error } = await client.from('historical_import_batches').insert({
-        tenant_id: tenantId, branch_id: branchId, source_file_name: file.name, source_sheet_name: sheetName,
-        source_file_sha256: fileSha256, mapping_signature: mappingSignature, storage_path: path, mapping_snapshot: mappingSnapshot,
-        sheet_summary: sheetSummary, status: 'processing', rows_total: records.length, created_by: userId
-      }).select('id').single();
-      if (error) throw error;
-      batch = data;
-    } catch (error) {
-      await client.storage.from('tenant-backups').remove([path]);
-      throw error;
-    }
+    const { data, error } = await client.from('historical_import_batches').insert({
+      tenant_id: tenantId, branch_id: branchId, source_file_name: safeFileName(file.name), source_sheet_name: sheetName,
+      source_file_sha256: fileSha256, mapping_signature: mappingSignature, storage_path: null, mapping_snapshot: mappingSnapshot,
+      sheet_summary: sheetSummary, status: 'processing', rows_total: records.length, created_by: userId
+    }).select('id').single();
+    if (error) throw error;
+    batch = data;
   } else {
     const { error } = await client.from('historical_import_batches').update({ status: 'processing', rows_total: records.length, mapping_signature: mappingSignature, mapping_snapshot: mappingSnapshot, sheet_summary: sheetSummary }).eq('tenant_id', tenantId).eq('id', batch.id);
     if (error) throw error;
@@ -87,7 +75,7 @@ export async function importHistoricalResults({
       source_file_name: file.name, source_file_sha256: fileSha256,
       source_sheet_name: row.source_sheet_name, source_row_number: row.source_row_number,
       source_record_key: row.source_record_key, patient_age_raw: row.patient_age_raw || null,
-      patient_age_unit: row.patient_age_unit || null, original_row: row.original_row || {}
+      patient_age_unit: row.patient_age_unit || null, original_row: {}
     }));
     try {
       const { data, error } = await client.from('historical_results')
@@ -113,7 +101,7 @@ export async function importHistoricalResults({
     completed_at: new Date().toISOString()
   }).eq('tenant_id', tenantId).eq('id', batch.id);
   if (updateError) throw updateError;
-  return { batchId: batch.id, status, inserted: totalInserted, skipped: totalSkipped, failed, failures, sourcePath: batch.storage_path || path };
+  return { batchId: batch.id, status, inserted: totalInserted, skipped: totalSkipped, failed, failures, sourceStored: false };
 }
 
 /** Historical results are never joined to visits or billing. */
