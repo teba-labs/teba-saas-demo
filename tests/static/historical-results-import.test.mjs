@@ -37,6 +37,8 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(repository, /historical_visit_id: visitIds\.get/);
   assert.match(repository, /from\('historical_visit_tests'\)/);
   assert.match(repository, /historical_visit_test_id: visitTestIds\.get/);
+  assert.match(repository, /parameter_names: test\.parameter_names/);
+  assert.match(importer, /missing_parameter_names:test\.missingParameterNames/);
   assert.match(importer, /testsSaved/);
   assert.match(importer, /const visits=await Promise\.all\(visitClassification\.visits/);
   assert.match(importer, /!prepared\.length&&!visitClassification\.visits\.length/);
@@ -85,4 +87,6 @@ test('historical results are opt-in in reception and results screens', async () 
   const testManifestMigration = await readFile(new URL('../../supabase/migrations/20261128171754_historical_visit_tests.sql', import.meta.url), 'utf8');
   assert.match(testManifestMigration, /create table if not exists public\.historical_visit_tests/);
   assert.match(testManifestMigration, /force row level security/i);
+  const parameterManifestMigration = await readFile(new URL('../../supabase/migrations/20261128172111_historical_visit_parameter_manifest.sql', import.meta.url), 'utf8');
+  assert.match(parameterManifestMigration, /missing_parameter_names/);
 });
