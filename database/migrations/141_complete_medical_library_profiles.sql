@@ -38,7 +38,7 @@ with seed(code,unit,lo,hi,sex,age_min,age_max) as (values
  ('TSH','mIU/L',0.4,4.0,'all',18,120),('FREE_T4','ng/dL',0.8,1.8,'all',18,120),
  ('FREE_T3','pg/mL',2.3,4.2,'all',18,120),('T3_TOTAL','ng/dL',80,200,'all',18,120),
  ('T4_TOTAL','ug/dL',5.0,12.0,'all',18,120),
- ('PROLACTIN','ng/mL',4.0,23.0,'male',18,120),('PROLACTIN','ng/mL',4.8,box(23.3),'female',18,120),
+ ('PROLACTIN','ng/mL',4.0,23.0,'male',18,120),('PROLACTIN','ng/mL',4.8,23.3,'female',18,120),
  ('TESTOSTERONE_TOTAL','ng/dL',300,1000,'male',18,120),
  ('PSA_TOTAL','ng/mL',0,4,'male',18,120),('PSA_FREE','ng/mL',0,1.5,'male',18,120),
  ('ESR','mm/hr',0,15,'male',18,50),('ESR','mm/hr',0,20,'female',18,50),
