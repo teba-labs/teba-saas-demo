@@ -148,5 +148,13 @@ const annualReport=engine.buildGenericHistoricalReport(annualOnly.records);
 assert.equal(annualReport.monthly.length,0,'annual-only totals must not be shown as January values');
 assert.equal(annualReport.annual[0].year,'2005');
 assert.equal(annualReport.totals.profit,50000);
+const annualAndPartial=engine.buildGenericHistoricalReport([...annualOnly.records,{period_date:'2005-01-01',period_granularity:'month',metric_key:'revenue',amount:10000,original_row:{__taiba_period_granularity:'month'}},{period_date:'2005-02-01',period_granularity:'month',metric_key:'revenue',amount:12000,original_row:{__taiba_period_granularity:'month'}}]);
+assert.equal(annualAndPartial.totals.revenue,120000,'annual total must not be added to partial monthly figures');
+assert.equal(annualAndPartial.monthly.length,2,'partial monthly details remain visible without changing the annual total');
+assert.equal(annualAndPartial.annual[0].revenue,120000);
+const fullMonthly=[...Array.from({length:12},(_,i)=>({period_date:'2005-'+String(i+1).padStart(2,'0')+'-01',period_granularity:'month',metric_key:'revenue',amount:10000,original_row:{__taiba_period_granularity:'month'}})),...annualOnly.records];
+const fullMonthlyReport=engine.buildGenericHistoricalReport(fullMonthly);
+assert.equal(fullMonthlyReport.totals.revenue,120000,'twelve monthly detail rows supersede the annual summary rather than double counting it');
+assert.equal(fullMonthlyReport.annual[0].revenue,120000);
 
 console.log('PASS generic financial workbook import: wide and normalized layouts, date parsing, duplicates, P&L, test profitability and seasonal monthly plan');
