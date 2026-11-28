@@ -545,6 +545,59 @@ and p.parameter_code in ('PDW','RDW_SD','HOMA1_IR','LDL_C','NON_HDL_C','TOTAL_CH
  'ROUND_CELLS','ST_PH','ST_RBC','ST_WBC','UA_GRANULAR_CASTS','UA_RBC_CASTS','UA_WBC_CASTS','UA_WAXY_CASTS');
 
 
+
+-- Culture and sensitivity reports are multi-field panels: growth, organism,
+-- semiquantitative burden, susceptibility and interpretive comment.
+update public.master_catalog_tests
+set test_kind='panel'
+where master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S')
+and release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1');
+
+update public.master_catalog_parameters p
+set parameter_code='CULTURE_GROWTH',parameter_name='Growth status',
+    value_type='choice',result_input_mode='single_choice',
+    choices=jsonb_build_array('No growth','Growth detected','Mixed growth','Contaminated'),
+    reference_ranges=jsonb_build_array(jsonb_build_object('text','No growth')),
+    reference_interval_status='not_applicable'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
+and t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S')
+and p.parameter_code=t.master_code;
+
+with culture_parts(code,name,kind,options,ord) as (values
+ ('CULTURE_ORGANISM','Isolated organism','text','[]'::jsonb,1),
+ ('CULTURE_QUANTITY','Growth quantity / colony count','text','[]'::jsonb,2),
+ ('CULTURE_SUSCEPTIBILITY','Antimicrobial susceptibility / antibiogram','text','[]'::jsonb,3),
+ ('CULTURE_COMMENT','Culture interpretation and comments','text','[]'::jsonb,4)
+)
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
+select t.id,c.code,c.name,'',c.kind,'[]'::jsonb,c.options,c.ord,false,'manual',
+ jsonb_build_object('section','Culture and antimicrobial susceptibility','entry_hint','Enter organism identification, semiquantitative growth and susceptibility findings for the isolated organism.'),
+ 'curated','not_applicable','text'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id cross join culture_parts c
+where r.version='taiba-expanded-index-2026.11.27-r1'
+and t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S')
+and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=c.code);
+
+-- Platelet function testing is a profile with separate closure-time outputs.
+update public.master_catalog_tests set test_kind='panel'
+where master_code='PLATELET_FUNCTION'
+and release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1');
+update public.master_catalog_parameters p
+set parameter_code='PFA_EPI',parameter_name='PFA collagen/epinephrine closure time',unit='sec',value_type='numeric',
+ reference_ranges=jsonb_build_array(jsonb_build_object('lower',85,'upper',165,'unit','sec')),
+ result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
+and t.master_code='PLATELET_FUNCTION' and p.parameter_code='PLATELET_FUNCTION';
+insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
+select t.id,'PFA_ADP','PFA collagen/ADP closure time','sec','numeric',
+ jsonb_build_array(jsonb_build_object('lower',71,'upper',118,'unit','sec')),'[]'::jsonb,1,true,'manual',
+ jsonb_build_object('section','Platelet function analyzer'),'curated','populated_reference','numeric_decimal'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='PLATELET_FUNCTION'
+and not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code='PFA_ADP');
+
 -- Final status normalization: every numeric parameter in both central releases has
 -- a numeric interval object; every qualitative/text parameter has an explicit
 -- non-numeric result model. No numeric parameter is left in a prose-only state.
