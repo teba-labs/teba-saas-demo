@@ -215,7 +215,7 @@ set parameter_code='UA_COLOR',parameter_name='Color',unit='',value_type='choice'
     reference_ranges=jsonb_build_array(jsonb_build_object('text','Yellow')),
     result_input_mode='choice',reference_interval_status='not_applicable'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
-where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='URINE';
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='URINE' and p.parameter_code='URINE';
 with components(code,name,unit,kind,opts,lo,hi,ord) as (values
  ('UA_APPEARANCE','Appearance','', 'choice',jsonb_build_array('Clear','Slightly turbid','Turbid'),null::numeric,null::numeric,1),
  ('UA_SPECIFIC_GRAVITY','Specific gravity','', 'numeric','[]'::jsonb,1.005,1.030,2),
@@ -257,7 +257,7 @@ update public.master_catalog_parameters p set parameter_code='ST_COLOR',paramete
  reference_ranges=jsonb_build_array(jsonb_build_object('text','Brown')),
  result_input_mode='choice',reference_interval_status='not_applicable'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
-where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='STOOL';
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='STOOL' and p.parameter_code='STOOL';
 with components(code,name,unit,kind,opts,lo,hi,ord) as (values
  ('ST_CONSISTENCY','Consistency','','choice',jsonb_build_array('Formed','Soft','Semi-formed','Loose','Watery','Hard'),null::numeric,null::numeric,1),
  ('ST_MUCOUS','Mucus','','choice',jsonb_build_array('Absent','Present'),null::numeric,null::numeric,2),
@@ -289,7 +289,7 @@ update public.master_catalog_parameters p set parameter_code='SE_VOLUME',paramet
  reference_ranges=jsonb_build_array(jsonb_build_object('lower',1.4,'unit','mL','population','WHO 6th edition lower fifth centile')),
  result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
-where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='SEMEN';
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='SEMEN' and p.parameter_code='SEMEN';
 with components(code,name,unit,lo,hi,ord) as (values
  ('SE_PH','pH','',7.2,null::numeric,1),
  ('SE_CONCENTRATION','Sperm concentration','million/mL',16,null::numeric,2),
@@ -315,7 +315,7 @@ update public.master_catalog_parameters p set parameter_code='ABG_PH',parameter_
  reference_ranges=jsonb_build_array(jsonb_build_object('lower',7.35,'upper',7.45,'unit','pH')),
  result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
-where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='ABG';
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='ABG' and p.parameter_code='ABG';
 with components(code,name,unit,lo,hi,ord) as (values
  ('ABG_PCO2','pCO2','mmHg',35,45,1),('ABG_PO2','pO2','mmHg',80,100,2),
  ('ABG_HCO3','HCO3','mmol/L',22,26,3),('ABG_BASE_EXCESS','Base excess','mmol/L',-2,2,4),
@@ -374,7 +374,7 @@ set parameter_code='URINE_EPINEPHRINE',parameter_name='Epinephrine',unit='ug/24h
  reference_ranges=jsonb_build_array(jsonb_build_object('lower',0,'upper',20,'unit','ug/24h')),
  result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
-where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='URINE_CATECHOL';
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='URINE_CATECHOL' and p.parameter_code='URINE_CATECHOL';
 with parts(code,name,unit,lo,hi,ord) as (values
  ('URINE_NOREPINEPHRINE','Norepinephrine','ug/24h',15,80,1),
  ('URINE_DOPAMINE','Dopamine','ug/24h',65,400,2)
@@ -391,7 +391,7 @@ set parameter_code='METANEPHRINE',parameter_name='Metanephrine',unit='ug/24h',va
  reference_ranges=jsonb_build_array(jsonb_build_object('lower',44,'upper',261,'unit','ug/24h')),
  result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
-where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='METANEPHRINES';
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='METANEPHRINES' and p.parameter_code='METANEPHRINES';
 insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
 select t.id,'NORMETANEPHRINE_24H','Normetanephrine','ug/24h','numeric',
  jsonb_build_array(jsonb_build_object('lower',128,'upper',484,'unit','ug/24h')),'[]'::jsonb,1,true,'manual',
@@ -406,7 +406,7 @@ set parameter_code='UACR_ALBUMIN',parameter_name='Urine albumin',unit='mg/L',val
  reference_ranges=jsonb_build_array(jsonb_build_object('lower',0,'upper',20,'unit','mg/L')),
  result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
-where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='ALB_CREAT';
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='ALB_CREAT' and p.parameter_code='ALB_CREAT';
 insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
 select t.id,'UACR_CREATININE','Urine creatinine','g/L','numeric','[]'::jsonb,'[]'::jsonb,1,true,'manual',
  jsonb_build_object('section','Urine albumin/creatinine ratio'),'curated','not_applicable','numeric_decimal'
@@ -428,7 +428,7 @@ set parameter_code='UPCR_PROTEIN',parameter_name='Urine total protein',unit='mg/
  reference_ranges='[]'::jsonb,
  result_input_mode='numeric_decimal',reference_interval_status='populated_reference'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
-where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='PROTEIN_CREAT';
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1' and t.master_code='PROTEIN_CREAT' and p.parameter_code='PROTEIN_CREAT';
 insert into public.master_catalog_parameters(master_test_id,parameter_code,parameter_name,unit,value_type,reference_ranges,choices,display_order,is_required,result_source,clinical_metadata,clinical_review_status,reference_interval_status,result_input_mode)
 select t.id,'UPCR_CREATININE','Urine creatinine','g/L','numeric','[]'::jsonb,'[]'::jsonb,1,true,'manual',
  jsonb_build_object('section','Urine protein/creatinine ratio'),'curated','not_applicable','numeric_decimal'
