@@ -27,6 +27,16 @@ test('vertical parameter rows are grouped under one test and partial parameter s
   assert.equal(result.visits[0].missingResults,1);
 });
 
+test('blank mapped horizontal parameter cells remain visible as missing values',()=>{
+  const result=classifyHistoricalVisits([
+    {patient_name:'نور',result_date:'2024-07-01',test_code:'CBC',test_name:'CBC',parameter_columns:{Hb:'12.1',WBC:''}},
+  ]);
+  assert.equal(result.counts.tests,1);
+  assert.equal(result.counts.results,1);
+  assert.equal(result.counts.partial,1);
+  assert.equal(result.visits[0].missingResults,1);
+});
+
 test('duplicate test rows are counted and not double-counted in visit totals',()=>{
   const row={patient_name:'سارة',result_date:'2024-05-01',test_code:'CBC',result_value:'12'};
   const result=classifyHistoricalVisits([row,{...row}]);
