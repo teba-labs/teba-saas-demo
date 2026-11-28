@@ -10,7 +10,7 @@ test('archive import is owner-only, review-first and linked from settings',()=>{
  const html=read('app/data-import.html'),js=read('assets/js/data-import.js'),inspector=read('modules/migration/workbook-inspector.js'),settings=read('app/settings.html');
  assert.match(html,/فحص شامل واستيراد محدود آمن/);
  assert.match(html,/استيراد نتائج المعمل السابقة/);
- assert.match(html,/لا يُرفع الملف إلا عند اعتماد النتائج التاريخية/);
+ assert.match(html,/لا يُرفع ملف المصدر مطلقًا/);
  assert.match(html,/historicalBranch/);
  assert.match(js,/accountType==='owner'/);
  assert.match(js,/inspectWorkbookFile/);
