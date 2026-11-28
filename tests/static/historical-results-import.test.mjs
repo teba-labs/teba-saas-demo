@@ -52,6 +52,8 @@ test('historical importer is separate from operational visits and uses tenant/br
   const inspector = await readFile(new URL('../../modules/migration/workbook-inspector.js', import.meta.url), 'utf8');
   assert.match(inspector, /parameter_name/);
   assert.match(inspector, /patient_source_id/);
+  assert.doesNotMatch(inspector, /raw_payload/);
+  assert.doesNotMatch(importer, /raw_original|raw_payload/);
   assert.match(importer, /ambiguousNames\.has\(name\)/);
   assert.match(importer, /row\.parameter_name/);
   const display = await readFile(new URL('../../modules/results/historical-display.js', import.meta.url), 'utf8');
