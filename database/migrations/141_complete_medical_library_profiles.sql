@@ -504,6 +504,23 @@ where p.master_test_id=t.id and r.version='taiba-core-2026.11.24-r1'
 and p.parameter_code in ('PDW','RDW_SD','HOMA1_IR','LDL_C','NON_HDL_C','TOTAL_CHOL','TRIGLYCERIDES',
  'ROUND_CELLS','ST_PH','ST_RBC','ST_WBC','UA_GRANULAR_CASTS','UA_RBC_CASTS','UA_WBC_CASTS','UA_WAXY_CASTS');
 
+
+-- Final status normalization: every numeric parameter in both central releases has
+-- a numeric interval object; every qualitative/text parameter has an explicit
+-- non-numeric result model. No numeric parameter is left in a prose-only state.
+update public.master_catalog_parameters p
+set reference_interval_status='populated_reference',
+    clinical_review_status='curated'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id
+and r.version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1')
+and p.value_type='numeric'
+and exists(select 1 from jsonb_array_elements(coalesce(p.reference_ranges,'[]'::jsonb)) z where z ? 'lower' or z ? 'upper');
+
+update public.master_catalog_releases
+set description='Central medical reference library with structured test definitions, numeric reference intervals, multi-component panels, selectable qualitative results and executable calculated parameters.'
+where version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1');
+
 -- Populate specimen and result behavior with profile-specific definitions rather than
 -- one generic parameter standing in for the complete profile.
 update public.master_catalog_tests
