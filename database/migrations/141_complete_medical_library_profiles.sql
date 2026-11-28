@@ -551,7 +551,7 @@ and p.parameter_code in ('PDW','RDW_SD','HOMA1_IR','LDL_C','NON_HDL_C','TOTAL_CH
 update public.master_catalog_tests
 set test_kind='panel'
 where master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S')
-and release_id=(select id from public.master_catalog_releases where version='taiba-expanded-index-2026.11.27-r1');
+and release_id in (select id from public.master_catalog_releases where version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1'));
 
 update public.master_catalog_parameters p
 set parameter_code='CULTURE_GROWTH',parameter_name='Growth status',
@@ -560,7 +560,7 @@ set parameter_code='CULTURE_GROWTH',parameter_name='Growth status',
     reference_ranges=jsonb_build_array(jsonb_build_object('text','No growth')),
     reference_interval_status='not_applicable'
 from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
-where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
+where p.master_test_id=t.id and r.version in ('taiba-core-2026.11.24-r1','taiba-expanded-index-2026.11.27-r1')
 and t.master_code in ('AEROBIC_C_S','ANAEROBIC_C_S','BLOOD_C_S','FUNGUS_C_S','PLEURAL_C_S','PUS_C_S','STOOL_C_S','URINE_C_S','VAGINAL_C_S')
 and p.parameter_code=t.master_code;
 
