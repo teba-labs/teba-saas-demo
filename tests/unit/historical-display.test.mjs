@@ -31,3 +31,17 @@ test('historical result fallback omits internal metadata and formats original ro
     { label: 'نتيجة التحليل', value: 'سلبي' },
   ]);
 });
+
+test('vertical legacy parameter rows retain their own unit and reference range', () => {
+  const rows = historicalResultEntries({
+    format: 'legacy-historical-v2',
+    parameters: {
+      Hb: { value: '12.1', unit: 'g/dL', reference_range: '12–16' },
+      WBC: { value: '6.2', unit: '10^9/L', reference_range: '4–11' },
+    },
+  });
+  assert.deepEqual(rows, [
+    { label: 'Hb', value: '12.1 g/dL · المدى المرجعي: 12–16' },
+    { label: 'WBC', value: '6.2 10^9/L · المدى المرجعي: 4–11' },
+  ]);
+});
