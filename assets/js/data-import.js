@@ -88,6 +88,14 @@ function renderSheet(){
  });
  mapTable.append(mapBody);const mapWrap=el('div');mapWrap.className='tableWrap';mapWrap.append(mapTable);root.append(mapWrap);
  if(s.entityType==='historical_results'){const bulk=el('button','اعتبار كل الأعمدة غير المربوطة بارامترات نتائج');bulk.type='button';bulk.addEventListener('click',()=>{s.columnMapping=s.columnMapping.map(item=>item.fieldKey?item:{...item,fieldKey:'parameter_columns',confidence:'manual'});renderSheet();});root.append(bulk);}
+ const relatedTypes=['patients','visits','visit_tests','test_results'];
+ if(relatedTypes.includes(s.entityType)&&relatedTypes.every(type=>state.result.sheets.some(sheet=>sheet.entityType===type))){
+  const joinedButton=el('button','مراجعة الأرشيف المترابط من جميع الأوراق');
+  joinedButton.type='button';
+  joinedButton.addEventListener('click',()=>prepareHistoricalWorkbook(joinedButton).catch(error=>note(error.message||'تعذر ربط أوراق الأرشيف.',true)));
+  root.append(joinedButton);
+  root.append(el('p','سيتم ربط المريض والزيارة والتحليل والنتائج باستخدام الأكواد الأصلية المتطابقة فقط. أي كود مكرر أو مرجع مفقود سيظهر كاستثناء ولن يُربط بالتخمين.'));
+ }
  if(s.entityType==='historical_results'){
   const historyButton=el('button','مراجعة النتائج التاريخية ومطابقة المرضى');historyButton.type='button';
   historyButton.addEventListener('click',()=>prepareHistoricalSheet(s,historyButton).catch(error=>note(error.message||'تعذرت معاينة النتائج التاريخية.',true)));
@@ -111,6 +119,11 @@ function renderSheet(){
 }
 function stableHistoricalJson(value){if(Array.isArray(value))return value.map(stableHistoricalJson);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableHistoricalJson(value[key])]));return value;}
 function historicalRecordKey(patientKey,resultDate,resultAt,testCode,resultData){const normalized=[patientKey,resultDate,resultAt||'',testCode,JSON.stringify(stableHistoricalJson(resultData||{}))].join('|');return crypto.subtle.digest('SHA-256',new TextEncoder().encode(normalized)).then(bytes=>[...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join(''));}
+async function prepareHistoricalWorkbook(button){
+ const resolved=resolveHistoricalWorkbookSheets(state.result?.sheets||[]);
+ if(!resolved.ok)throw new Error(resolved.error+(resolved.missing?.length?' الأوراق المطلوبة: '+resolved.missing.join('، '):''));
+ await prepareHistoricalSheet(resolved.sheet,button);
+}
 async function prepareHistoricalSheet(sheet,button){
  if(navigator.onLine===false)throw new Error('اعتماد النتائج التاريخية يحتاج اتصالًا بالإنترنت.');
  if(!state.branchId||!state.userId||!state.file)throw new Error('اختر فرعًا وسجّل الدخول ثم افحص الملف من جديد.');
