@@ -122,6 +122,7 @@ function historicalRecordKey(patientKey,resultDate,resultAt,testCode,resultData)
 async function prepareHistoricalWorkbook(button){
  const resolved=await resolveHistoricalWorkbookSheets(state.result?.sheets||[]);
  if(!resolved.ok)throw new Error(resolved.error+(resolved.missing?.length?' الأوراق المطلوبة: '+resolved.missing.join('، '):''));
+ if(!resolved.summary.includedVisits)throw new Error('لم يتم ربط أي زيارة بأكواد مؤكدة. الأكواد المكررة: '+resolved.issues.ambiguousIds+'، الزيارات بلا مريض: '+resolved.issues.orphanVisits+'، التحاليل غير المربوطة: '+resolved.issues.orphanVisitTests+'، النتائج غير المربوطة: '+resolved.issues.orphanResults+'، النتائج غير المفهومة: '+resolved.issues.invalidPayloads+'. لم يتم ترحيل أي سجل.');
  await prepareHistoricalSheet(resolved.sheet,button);
 }
 async function prepareHistoricalSheet(sheet,button){
