@@ -127,7 +127,7 @@ async function prepareHistoricalSheet(sheet,button){
   if(!patientName){rejected.push({row:row._rowNumber,reason:'اسم المريض فارغ'});continue;}
   if(date.status!=='valid'||!date.isoDate){rejected.push({row:row._rowNumber,reason:date.status==='ambiguous'?'تاريخ ملتبس يحتاج تصحيحًا':'تاريخ غير صالح أو فارغ'});continue;}
   if(!testName){rejected.push({row:row._rowNumber,reason:'اسم التحليل غير موجود'});continue;}
-  if(!String(row.result_value||'').trim()&&!Object.keys(parameters).length){rejected.push({row:row._rowNumber,reason:'لا توجد قيمة نتيجة منظمة أو بارامترات مربوطة؛ لم نستخدم حمولة المصدر الخام كبديل.'});continue;}
+  if(!String(row.result_value||'').trim()&&!Object.values(parameters).some(value=>String(value??'').trim())){rejected.push({row:row._rowNumber,reason:'لا توجد قيمة نتيجة منظمة أو بارامترات مربوطة؛ لم نستخدم حمولة المصدر الخام كبديل.'});continue;}
   const testCode=String(row.test_code||('LEGACY-'+testName.toLocaleUpperCase('en').replace(/[^A-Z0-9]+/g,'-').slice(0,48))).trim();
   const resultData={format:'legacy-historical-v2',value:row.parameter_name?null:(row.result_value||null),parameters,unit:row.parameter_name?null:(row.unit||null),reference_range:row.parameter_name?null:(row.reference_range||null)};
   const duplicateSignature=JSON.stringify([patientName,date.isoDate,testCode,resultData]);if(seenContent.has(duplicateSignature)){rejected.push({row:row._rowNumber,reason:'صف مكرر بنفس المريض والتاريخ والتحليل والنتيجة'});continue;}seenContent.add(duplicateSignature);
