@@ -342,6 +342,17 @@ join public.master_catalog_releases r on r.id=t.release_id and r.version='taiba-
 where not exists(select 1 from public.master_catalog_parameters p where p.master_test_id=t.id and p.parameter_code=f.code);
 
 
+-- Defined collection-condition reference intervals for insulin profiles.
+update public.master_catalog_parameters p
+set reference_ranges=case t.master_code
+ when 'INSULIN_RANDOM' then jsonb_build_array(jsonb_build_object('lower',2.6,'upper',24.9,'unit','uIU/mL','population','Adult serum; random collection'))
+ when 'INSULIN_PP' then jsonb_build_array(jsonb_build_object('lower',18,'upper',173,'unit','uIU/mL','population','Adult, 2-hour post-meal collection'))
+ else p.reference_ranges end,
+ reference_interval_status='populated_reference',clinical_review_status='curated'
+from public.master_catalog_tests t join public.master_catalog_releases r on r.id=t.release_id
+where p.master_test_id=t.id and r.version='taiba-expanded-index-2026.11.27-r1'
+and t.master_code in ('INSULIN_RANDOM','INSULIN_PP');
+
 -- Normalize units and intervals for the component rows already added.
 update public.master_catalog_parameters p
 set unit=case p.parameter_code when 'SE_PH' then 'pH' when 'ST_PH' then 'pH'
