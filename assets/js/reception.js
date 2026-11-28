@@ -296,7 +296,7 @@ async function addNewPatient(button){
     let linkedHistorical=0,linkWarning='';
     const confirmedIds=[...state.pendingHistoricalLinkIds].slice(0,200);
     if(confirmedIds.length){
-      if(patient.offline_pending)linkWarning=' المريض محفوظ محليًا؛ ربط النتائج التاريخية سيحتاج الاتصال بعد المزامنة.';
+      if(patient.offline_pending)linkWarning=' لم يتم ربط النتائج القديمة لعدم وجود اتصال؛ ستظل غير مربوطة.';
       else try{linkedHistorical=await confirmHistoricalPatientLink({tenantId:state.tenant.id,branchId:state.branch.id,patientId:patient.id,historicalResultIds:confirmedIds});}
       catch(error){linkWarning=' تم تسجيل المريض، لكن تعذر ربط بعض النتائج التاريخية؛ ظلت محفوظة دون تغيير.';
       }
