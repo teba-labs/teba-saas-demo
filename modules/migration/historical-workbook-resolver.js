@@ -11,9 +11,9 @@ const uniqueMap=async(rows,idField,issues,label)=>{
 };
 function unpackPayload(raw){
  let payload=raw;
- if(typeof raw==='string'){try{payload=JSON.parse(raw);}catch{return {valid:false,rows:[]};}}
+ if(typeof raw==='string'){try{payload=JSON.parse(raw);}catch{const value=clean(raw);return value&&!/^[\\[{]/.test(value)?{valid:true,rows:[{parameter_name:'',result_value:value,unit:'',reference_range:''}]}:{valid:false,rows:[]};}}
  if(payload===null||payload===undefined)return {valid:false,rows:[]};
- if(typeof payload!=='object'||Array.isArray(payload))return {valid:false,rows:[]};
+ if(typeof payload!=='object'||Array.isArray(payload))return {valid:true,rows:[{parameter_name:'',result_value:clean(payload),unit:'',reference_range:''}]};
  const topValue=payload.value??payload.result??payload.result_value;
  if(topValue!==undefined){
   return {valid:true,rows:[{parameter_name:'',result_value:clean(topValue),unit:clean(payload.unit),reference_range:clean(payload.reference_range??payload.range)}]};
