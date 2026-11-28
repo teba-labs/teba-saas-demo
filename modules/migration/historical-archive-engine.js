@@ -15,7 +15,7 @@ export function classifyHistoricalVisits(records=[]){
     const testKey=normalizeName(test);
     const testRecord=group.tests.get(testKey)||{testCode:String(row?.test_code||row?.test_name||'LEGACY-UNKNOWN'),testName:String(row?.test_name||row?.test_code||'تحليل غير مسمى'),hasResult:false,parameterCount:0,resultsCount:0,rows:[]};
     const parameterCount=String(row?.parameter_name||'').trim()?1:Object.keys(row?.parameter_columns||{}).length||1;
-    const resultCount=hasResult(row)?(Object.keys(row?.parameter_columns||{}).length||1):0;
+    const parameterValues=Object.values(row?.parameter_columns||{});\n    const resultCount=String(row?.parameter_name||'').trim()?(hasResult(row)?1:0):parameterValues.length?parameterValues.filter(value=>String(value??'').trim()!=='').length:(hasResult(row)?1:0);
     testRecord.parameterCount+=parameterCount;
     testRecord.resultsCount+=resultCount;
     testRecord.hasResult=testRecord.hasResult||hasResult(row);
