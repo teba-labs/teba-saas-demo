@@ -48,7 +48,7 @@ test('numeric parameters receive numeric intervals and qualitative parameters re
 });
 
 test('calculated components have executable formulas and their inputs are defined', () => {
-  for (const code of ['ABG_ANION_GAP','UACR_RATIO','UPCR_RATIO','PLASMA_NOREPINEPHRINE','PLASMA_DOPAMINE','CULTURE_ORGANISM','CULTURE_SUSCEPTIBILITY','PFA_ADP']) assert.ok(migration141.includes(code));
+  for (const code of ['ABG_ANION_GAP','UACR_RATIO','UPCR_RATIO','PLASMA_NOREPINEPHRINE','PLASMA_DOPAMINE','CULTURE_ORGANISM','CULTURE_SUSCEPTIBILITY','PFA_ADP','BLD_CULT','CSF_CULT','EAR_CULT','EYE_CULT','SEM_CULT','SPT_CULT','STL_CULT','THR_CULT','WND_CULT']) assert.ok(migration141.includes(code));
   assert.match(migration141, /ABG_NA-\(ABG_CL\+ABG_HCO3\)/);
   assert.match(migration141, /UACR_ALBUMIN\/UACR_CREATININE/);
   assert.match(migration141, /result_source,formula,formula_expression/);
