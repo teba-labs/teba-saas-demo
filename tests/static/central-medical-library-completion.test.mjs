@@ -53,6 +53,9 @@ test('qualitative tests use selectable result values and numeric tests have unit
   assert.match(migration, /'Negative','Positive','Equivocal'/);
   assert.match(migration, /'GFR' then 'mL\/min\/1\.73m2'/);
   assert.match(migration, /'C_PEPTIDE_FASTING','C_PEPTIDE_RANDOM'\) then 'ng\/mL'/);
+  assert.match(migration, /when 'HOMA1_IR' then jsonb_build_array/);
+  assert.match(migration, /when 'UA_BROAD_CASTS' then jsonb_build_array/);
+  assert.match(migration, /'MICROALBUMIN','MICROALBUMIN_24H'/);
   assert.match(migration, /jsonb_build_array\(jsonb_strip_nulls\(jsonb_build_object/);
 });
 
