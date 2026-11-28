@@ -150,7 +150,7 @@ export async function importHistoricalResults({
 export async function listHistoricalResults({ tenantId, branchId, patientId = null, search = '', limit = 100 } = {}) {
   need(tenantId, 'tenantId'); need(branchId, 'branchId');
   let query = db().from('historical_results')
-    .select('id,patient_id,patient_name_snapshot,test_code,test_name_snapshot,result_date,result_at,result_data,source,source_file_name,source_sheet_name,source_row_number,patient_age_raw,patient_age_unit,created_at')
+    .select('id,patient_id,historical_visit_id,historical_visit_test_id,patient_name_snapshot,test_code,test_name_snapshot,result_date,result_at,result_data,source,source_file_name,source_sheet_name,source_row_number,patient_age_raw,patient_age_unit,created_at')
     .eq('tenant_id', tenantId).eq('branch_id', branchId)
     .order('result_date', { ascending: false })
     .limit(Math.min(500, Math.max(1, Number(limit) || 100)));
@@ -159,7 +159,18 @@ export async function listHistoricalResults({ tenantId, branchId, patientId = nu
   if (!patientId && term.length >= 2) query = query.ilike('patient_name_snapshot', '%' + term + '%');
   const { data, error } = await query;
   if (error) throw error;
-  return data || [];
+  const rows = data || [];
+  const testIds = [...new Set(rows.map(row => row.historical_visit_test_id).filter(Boolean))];
+  if (!testIds.length) return rows;
+  const { data: visitTests, error: testError } = await db().from('historical_visit_tests')
+    .select('id,missing_parameter_names')
+    .eq('tenant_id', tenantId).eq('branch_id', branchId).in('id', testIds);
+  if (testError) throw testError;
+  const missingByTest = new Map((visitTests || []).map(row => [row.id, row.missing_parameter_names || []]));
+  return rows.map(row => {
+    const missing = missingByTest.get(row.historical_visit_test_id) || [];
+    return missing.length ? { ...row, result_data: { ...(row.result_data || {}), missing_parameters: missing } } : row;
+  });
 }
 
 export async function listHistoricalImportTemplates({ tenantId, branchId, sheetName } = {}) {
