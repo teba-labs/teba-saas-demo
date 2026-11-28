@@ -172,18 +172,17 @@ function metricClass(key){
 export function buildGenericHistoricalReport(rows,{from=null,to=null,branchId=null}={}){
  const selected=(rows||[]).filter(r=>(r.period_date===null||r.period_date===undefined||((!from||r.period_date>=from)&&(!to||r.period_date<=to)))&&(!branchId||r.branch_id===branchId||(r.branch_id==null&&metricClass(r.metric_key)==='price')));
  const isAnnualRow=r=>r.period_granularity==='year'||r.original_row?.__taiba_period_granularity==='year';
- const annualYears=new Set(selected.filter(isAnnualRow).map(r=>String(r.period_date||'').slice(0,4)));
- const monthSets=new Map();for(const r of selected.filter(r=>!isAnnualRow(r)&&r.period_date)){const year=String(r.period_date).slice(0,4),set=monthSets.get(year)||new Set();set.add(String(r.period_date).slice(5,7));monthSets.set(year,set);}
- const completeMonthlyYears=new Set([...monthSets].filter(([,months])=>months.size===12).map(([year])=>year));
  const annualMetricsByYear=new Map();for(const r of selected.filter(isAnnualRow)){const year=String(r.period_date||'').slice(0,4),set=annualMetricsByYear.get(year)||new Set();set.add(metricClass(r.metric_key));annualMetricsByYear.set(year,set);}
- const effective=selected.filter(r=>isAnnualRow(r)?!completeMonthlyYears.has(String(r.period_date||'').slice(0,4)):true);
+ const monthMetricSets=new Map();for(const r of selected.filter(r=>!isAnnualRow(r)&&r.period_date)){const year=String(r.period_date).slice(0,4),cls=metricClass(r.metric_key),byMetric=monthMetricSets.get(year)||new Map(),months=byMetric.get(cls)||new Set();months.add(String(r.period_date).slice(5,7));byMetric.set(cls,months);monthMetricSets.set(year,byMetric);}
+ const hasCompleteMonthlyMetric=(year,metric)=>monthMetricSets.get(year)?.get(metric)?.size===12;
+ const effective=selected.filter(r=>!isAnnualRow(r)||!hasCompleteMonthlyMetric(String(r.period_date||'').slice(0,4),metricClass(r.metric_key)));
  const totals={revenue:0,collections:0,expenses:0,cases:0,discounts:0,payroll:0,tests:0,other:0};
  const monthly=new Map(),items=new Map(),categories=new Map(),priceMap=new Map();
  for(const r of effective){if(metricClass(r.metric_key)==='price'&&r.item_name){priceMap.set(normalize(r.item_name),{unitCost:r.unit_cost,sellingPrice:r.selling_price,weight:r.weight??1});}}
  for(const r of effective){
   const cls=metricClass(r.metric_key);if(cls==='price')continue;
   const amount=Number(r.amount||0),metricAmount=cls==='expenses'||cls==='payroll'||cls==='discounts'?Math.abs(amount):amount,qty=Number(r.quantity||0),month=String(r.period_date||'').slice(0,7);
-  const year=String(r.period_date||'').slice(0,4),hasAnnualMetric=annualMetricsByYear.get(year)?.has(cls),countForTotals=isAnnualRow(r)||!hasAnnualMetric||completeMonthlyYears.has(year);if(countForTotals)totals[cls]=(totals[cls]||0)+(cls==='cases'||cls==='tests'?qty:metricAmount);
+  const year=String(r.period_date||'').slice(0,4),hasAnnualMetric=annualMetricsByYear.get(year)?.has(cls),countForTotals=isAnnualRow(r)||!hasAnnualMetric||hasCompleteMonthlyMetric(year,cls);if(countForTotals)totals[cls]=(totals[cls]||0)+(cls==='cases'||cls==='tests'?qty:metricAmount);
   if(month&&!isAnnualRow(r)){const m=monthly.get(month)||{month,revenue:0,collections:0,expenses:0,cases:0,discounts:0,tests:0};if(cls==='revenue')m.revenue+=amount;if(cls==='collections')m.collections+=amount;if(cls==='expenses'||cls==='payroll')m.expenses+=metricAmount;if(cls==='cases')m.cases+=qty||amount;if(cls==='discounts')m.discounts+=amount;if(cls==='tests')m.tests+=qty||1;monthly.set(month,m);}
   if(r.item_name){const price=priceMap.get(normalize(r.item_name))||{},item=items.get(normalize(r.item_name))||{name:r.item_name,count:0,revenue:0,cost:0,weightPoints:0,unitCost:0,sellingPrice:0};
    const count=qty||1,unitSell=r.selling_price??price.sellingPrice,unitCost=r.unit_cost??price.unitCost,weight=r.weight??price.weight??1;
@@ -192,11 +191,11 @@ export function buildGenericHistoricalReport(rows,{from=null,to=null,branchId=nu
    if(unitCost!==null&&unitCost!==undefined)item.unitCost+=Number(unitCost)*count;
    items.set(normalize(r.item_name),item);
   }
-  if(r.category_name&&(cls==='expenses'||cls==='payroll')&&(isAnnualRow(r)||!annualMetricsByYear.get(String(r.period_date||'').slice(0,4))?.has(cls)||completeMonthlyYears.has(String(r.period_date||'').slice(0,4))))categories.set(r.category_name,(categories.get(r.category_name)||0)+metricAmount);
+  if(r.category_name&&(cls==='expenses'||cls==='payroll')&&(isAnnualRow(r)||!annualMetricsByYear.get(String(r.period_date||'').slice(0,4))?.has(cls)||hasCompleteMonthlyMetric(String(r.period_date||'').slice(0,4),cls)))categories.set(r.category_name,(categories.get(r.category_name)||0)+metricAmount);
  }
  const monthlyRows=[...monthly.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(m=>({...m,profit:m.revenue-m.expenses,margin:m.revenue?(m.revenue-m.expenses)/m.revenue*100:0}));
  const annualMap=new Map();
- for(const m of monthlyRows){const year=m.month.slice(0,4),a=annualMap.get(year)||{year,revenue:0,collections:0,expenses:0,cases:0,discounts:0,tests:0},annualMetrics=completeMonthlyYears.has(year)?new Set():(annualMetricsByYear.get(year)||new Set());for(const key of ['revenue','collections','expenses','cases','discounts','tests'])if(!annualMetrics.has(key))a[key]+=m[key]||0;annualMap.set(year,a);}
+ for(const m of monthlyRows){const year=m.month.slice(0,4),a=annualMap.get(year)||{year,revenue:0,collections:0,expenses:0,cases:0,discounts:0,tests:0},annualMetrics=annualMetricsByYear.get(year)||new Set();for(const key of ['revenue','collections','expenses','cases','discounts','tests'])if(!annualMetrics.has(key)||hasCompleteMonthlyMetric(year,key))a[key]+=m[key]||0;annualMap.set(year,a);}
  for(const r of effective.filter(isAnnualRow)){const year=String(r.period_date||'').slice(0,4);if(!year)continue;const cls=metricClass(r.metric_key),a=annualMap.get(year)||{year,revenue:0,collections:0,expenses:0,cases:0,discounts:0,tests:0},amount=Number(r.amount||0),qty=Number(r.quantity||0),value=cls==='expenses'||cls==='payroll'||cls==='discounts'?Math.abs(amount):amount;if(cls==='cases')a.cases+=qty||amount;else if(cls==='tests')a.tests+=qty||1;else if(['revenue','collections','expenses','payroll','discounts'].includes(cls))a[cls==='payroll'?'expenses':cls]+=value;annualMap.set(year,a);}
  const annualRows=[...annualMap.values()].sort((a,b)=>a.year.localeCompare(b.year)).map(a=>({...a,profit:a.revenue-a.expenses,margin:a.revenue?(a.revenue-a.expenses)/a.revenue*100:0}));
  const seasonal=Array.from({length:12},(_,i)=>{const months=monthlyRows.filter(m=>Number(m.month.slice(5,7))===i+1);return {month:i+1,revenue:months.length?months.reduce((s,x)=>s+x.revenue,0)/months.length:0,cases:months.length?months.reduce((s,x)=>s+x.cases,0)/months.length:0,years:months.length};});
