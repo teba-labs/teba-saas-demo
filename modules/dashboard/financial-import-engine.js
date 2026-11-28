@@ -172,8 +172,10 @@ function metricClass(key){
 export function buildGenericHistoricalReport(rows,{from=null,to=null,branchId=null}={}){
  const selected=(rows||[]).filter(r=>(r.period_date===null||r.period_date===undefined||((!from||r.period_date>=from)&&(!to||r.period_date<=to)))&&(!branchId||r.branch_id===branchId||(r.branch_id==null&&metricClass(r.metric_key)==='price')));
  const isAnnualRow=r=>r.period_granularity==='year'||r.original_row?.__taiba_period_granularity==='year';
- const monthlyYears=new Set(selected.filter(r=>!isAnnualRow(r)&&r.period_date).map(r=>String(r.period_date).slice(0,4)));
- const effective=selected.filter(r=>!isAnnualRow(r)||!monthlyYears.has(String(r.period_date||'').slice(0,4)));
+ const annualYears=new Set(selected.filter(isAnnualRow).map(r=>String(r.period_date||'').slice(0,4)));
+ const monthSets=new Map();for(const r of selected.filter(r=>!isAnnualRow(r)&&r.period_date)){const year=String(r.period_date).slice(0,4),set=monthSets.get(year)||new Set();set.add(String(r.period_date).slice(5,7));monthSets.set(year,set);}
+ const completeMonthlyYears=new Set([...monthSets].filter(([,months])=>months.size===12).map(([year])=>year));
+ const effective=selected.filter(r=>isAnnualRow(r)?!completeMonthlyYears.has(String(r.period_date||'').slice(0,4)):!annualYears.has(String(r.period_date||'').slice(0,4))||completeMonthlyYears.has(String(r.period_date||'').slice(0,4)));
  const totals={revenue:0,collections:0,expenses:0,cases:0,discounts:0,payroll:0,tests:0,other:0};
  const monthly=new Map(),items=new Map(),categories=new Map(),priceMap=new Map();
  for(const r of effective){if(metricClass(r.metric_key)==='price'&&r.item_name){priceMap.set(normalize(r.item_name),{unitCost:r.unit_cost,sellingPrice:r.selling_price,weight:r.weight??1});}}
