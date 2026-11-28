@@ -51,6 +51,12 @@ test('historical importer is separate from operational visits and uses tenant/br
   assert.match(repository, /onProgress\?\.\(/);
   assert.match(importer, /progress.processed.toLocaleString/);
   assert.match(importer, /legacy-historical-v2/);
+  assert.match(importer, /resolveHistoricalWorkbookSheets/);
+  assert.match(importer, /مراجعة الأرشيف المترابط من جميع الأوراق/);
+  const resolver = await readFile(new URL('../../modules/migration/historical-workbook-resolver.js', import.meta.url), 'utf8');
+  assert.match(resolver, /patientsById/);
+  assert.match(resolver, /resultsByVisitCode/);
+  assert.match(resolver, /orphanResults/);
   const inspector = await readFile(new URL('../../modules/migration/workbook-inspector.js', import.meta.url), 'utf8');
   assert.match(inspector, /parameter_name/);
   assert.match(inspector, /patient_source_id/);
