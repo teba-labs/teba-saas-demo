@@ -30,7 +30,7 @@ test('historical importer never uploads workbooks or persists raw source rows',a
   assert.equal(repository.includes('.storage.from('),false);
   assert.equal(repository.includes('original_row: row.original_row || {}'),false);
   assert.match(repository,/original_row: \{\}/);
-  assert.equal(importer.includes('originalRow[),false);
+  assert.equal(importer.includes('originalRow'),false);
   assert.equal(importer.includes('raw_original:row.raw_payload'),false);
   assert.match(importer,/legacy-historical-v2/);
 });
