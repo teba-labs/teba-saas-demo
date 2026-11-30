@@ -55,6 +55,7 @@ async function refreshReceptionCatalog(){
 catalogChannel?.addEventListener('message',event=>{
   if(event.data?.type==='catalog-updated')refreshReceptionCatalog().catch(error=>notice(error.message||'تعذر تحديث التحاليل بعد تعديل الكتالوج.',true));
 });
+window.addEventListener('online',()=>loadDoctorDirectory().catch(error=>notice(error.message||'تعذر مزامنة قائمة الأطباء.',true)));
 const makeCode = prefix => `${prefix}-${dateStamp()}-${crypto.randomUUID().replaceAll('-','').slice(0,8).toUpperCase()}`;
 const paymentMethodLabels = {cash:'نقدي',card:'بطاقة',wallet:'محفظة إلكترونية',bank_transfer:'تحويل بنكي',other:'أخرى'};
 function notice(message,error=false){const el=$('notice');el.textContent=message;el.className=`notice show${error?' error':''}`;clearTimeout(notice.timer);notice.timer=setTimeout(()=>el.className='notice',6500);}
