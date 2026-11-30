@@ -72,7 +72,17 @@ export async function publishReportVersion({ tenantId, branchId, visitId, staffI
   form.set('partial', isPartial ? 'true' : 'false');
   form.set('report', file, file.name || 'report.pdf');
   const { data, error } = await db().functions.invoke('publish-report', { body: form });
-  if (error) throw error;
+  if (error) {
+    let serverMessage = '';
+    try {
+      const response = error.context;
+      if (response && typeof response.clone === 'function') {
+        const payload = await response.clone().json();
+        serverMessage = String(payload?.message || payload?.error || '').trim();
+      }
+    } catch {}
+    throw new Error(serverMessage || error.message || 'تعذر نشر التقرير على بوابة المريض.');
+  }
   if (!data?.ok) throw new Error(data?.message || 'Report publication failed.');
   return data;
 }
