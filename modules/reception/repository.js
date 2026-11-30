@@ -22,7 +22,7 @@ export async function findPatients({ tenantId, branchId, search, limit = 30 } = 
   const safeTerm = term.replace(/[%,_*]/g, ' ').replace(/\\s+/g, ' ').trim();
   if (safeTerm.length < 2) return [];
   const safeLimit = Math.min(Math.max(Number(limit) || 30, 1), 100);
-  const columns = 'id, tenant_id, branch_id, patient_number, full_name, phone, date_of_birth, age_years, age_value, age_unit, sex, created_at';
+  const columns = 'id, tenant_id, branch_id, patient_number, full_name, title, phone, date_of_birth, age_years, age_value, age_unit, sex, created_at';
   const [byName, byPhone, byNumber] = await Promise.all([
     db().from(TABLES.patients).select(columns).eq('tenant_id', tenantId).eq('branch_id', branchId).ilike('full_name', `%${safeTerm}%`).order('full_name').limit(safeLimit),
     db().from(TABLES.patients).select(columns).eq('tenant_id', tenantId).eq('branch_id', branchId).ilike('phone', `%${safeTerm}%`).order('full_name').limit(safeLimit),
@@ -44,7 +44,7 @@ export async function warmBranchPatients({ tenantId, branchId, maxRows = 10000 }
   need(tenantId, 'tenantId'); need(branchId, 'branchId');
   if (globalThis.navigator?.onLine === false) throw new Error('تحميل دليل المرضى يحتاج اتصالًا بالإنترنت.');
   const safeMax = Math.min(50000, Math.max(500, Math.floor(Number(maxRows) || 10000)));
-  const columns = 'id, tenant_id, branch_id, patient_number, full_name, phone, date_of_birth, age_years, age_value, age_unit, sex, created_at';
+  const columns = 'id, tenant_id, branch_id, patient_number, full_name, title, phone, date_of_birth, age_years, age_value, age_unit, sex, created_at';
   const rows = [];
   let totalRows = null;
   for (let offset = 0; offset < safeMax; offset += 500) {
@@ -81,7 +81,8 @@ export async function createPatient({ tenantId, branchId, patient } = {}) {
   const payload = {
     id: patient.id ?? uuid(), tenant_id: tenantId, branch_id: branchId,
     patient_number: patient.patientNumber ?? referenceCode('P'),
-    full_name: String(patient.fullName).trim(), phone: patient.phone ?? null, date_of_birth: dateOfBirth,
+    full_name: String(patient.fullName).trim(), title: patient.title ? String(patient.title).trim().slice(0,40) : null,
+    phone: patient.phone ?? null, date_of_birth: dateOfBirth,
     age_value: ageValue, age_unit: ageUnit, age_years: ageInYears(ageValue, ageUnit),
     sex: patient.sex ?? 'unknown', created_by_staff_id: patient.createdByStaffId ?? null,
   };

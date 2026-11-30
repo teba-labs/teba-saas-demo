@@ -9,9 +9,11 @@ import { renderHistoricalResultValues } from '../../modules/results/historical-d
 import { startBackgroundSync } from '../../offline/background-sync.js';
 import { getLabAssetPublicUrl } from '../../modules/settings/assets-repository.js';
 import { cacheRows, getCachedRows, replaceCachedRows } from '../../offline/cache.js';
+import { listDoctorDirectory, rememberDoctor } from '../../modules/reception/doctor-directory.js';
 
 const $ = id => document.getElementById(id);
-const state = { context:null, userId:null, tenant:null, branch:null, staff:[], workday:null, patient:null, catalog:[], prices:new Map(), selected:new Set(), parameters:new Map(), busy:false, stopSync:null, lastVisit:null, visitNumberPromise:null, pendingHistoricalLinkIds:new Set(), historicalSuggestionTimer:null };
+const state = { context:null, userId:null, tenant:null, branch:null, staff:[], workday:null, patient:null, catalog:[], doctors:[], prices:new Map(), selected:new Set(), parameters:new Map(), busy:false, stopSync:null, lastVisit:null, visitNumberPromise:null, pendingHistoricalLinkIds:new Set(), historicalSuggestionTimer:null };
+const catalogChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('taiba-catalog') : null;
 window.taibaGetReceptionContext=()=>state.tenant&&state.branch?{
   tenantId:state.tenant.id,branchId:state.branch.id,accountType:state.tenant.accountType,
   staffId:$('staffSelect')?.value||null,branches:(state.tenant.branches||[]).map(b=>({id:b.id,name:b.name}))
@@ -31,6 +33,28 @@ window.taibaSwitchReceptionBranch=async branchId=>{
 const money = n => `${Number(n || 0).toFixed(2)} ج.م`;
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateStamp = () => new Date().toISOString().slice(0,10).replaceAll('-','');
+async function loadDoctorDirectory(){
+  if(!state.tenant||!state.branch)return;
+  try{
+    state.doctors=await listDoctorDirectory({tenantId:state.tenant.id,branchId:state.branch.id});
+    const names=[...new Set(state.doctors.map(row=>row.display_name).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    const titles=[...new Set(state.doctors.map(row=>row.title).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    $('doctorNameOptions').innerHTML=names.map(value=>'<option value="'+escapeHtml(value)+'"></option>').join('');
+    const titleValues=[...new Set([...titles,...['دكتور','دكتورة','أستاذ دكتور','أستاذة دكتورة','استشاري','أخصائي','أخصائية','طبيب','طبيبة']])];
+    $('doctorTitleOptions').innerHTML=titleValues.map(value=>'<option value="'+escapeHtml(value)+'"></option>').join('');
+  }catch(error){notice('تعذر تحديث قائمة الأطباء المحفوظة: '+(error.message||''),true);}
+}
+async function refreshReceptionCatalog(){
+  if(!state.tenant||!state.branch)return;
+  const catalog=await listCatalog({tenantId:state.tenant.id,branchId:state.branch.id});
+  const prices=await listCurrentPrices({tenantId:state.tenant.id,branchId:state.branch.id,testIds:catalog.map(test=>test.id)});
+  state.catalog=catalog;state.prices=new Map(prices.map(price=>[price.test_id,price]));
+  if(navigator.onLine!==false){try{await warmCatalogParameters({tenantId:state.tenant.id,branchId:state.branch.id,testIds:catalog.map(test=>test.id)});}catch{}}
+  renderCatalog();
+}
+catalogChannel?.addEventListener('message',event=>{
+  if(event.data?.type==='catalog-updated')refreshReceptionCatalog().catch(error=>notice(error.message||'تعذر تحديث التحاليل بعد تعديل الكتالوج.',true));
+});
 const makeCode = prefix => `${prefix}-${dateStamp()}-${crypto.randomUUID().replaceAll('-','').slice(0,8).toUpperCase()}`;
 const paymentMethodLabels = {cash:'نقدي',card:'بطاقة',wallet:'محفظة إلكترونية',bank_transfer:'تحويل بنكي',other:'أخرى'};
 function notice(message,error=false){const el=$('notice');el.textContent=message;el.className=`notice show${error?' error':''}`;clearTimeout(notice.timer);notice.timer=setTimeout(()=>el.className='notice',6500);}
@@ -83,7 +107,7 @@ function showPaymentReceipt({patientName,visitNumber,amount,method,staffName,pay
 }
 function setPatient(patient){
   state.patient=patient;$('selectedPatient').hidden=!patient;$('patientHistoricalPanel').hidden=true;
-  $('selectedPatient').innerHTML=patient?`<div><strong>${escapeHtml(patient.full_name)}</strong><small>${escapeHtml(patient.phone||'لا يوجد هاتف')} · كود الملف: ${escapeHtml(patient.patient_number||'—')}${patient.age_value!=null?' · العمر: '+escapeHtml(patient.age_value)+' '+({days:'يوم',months:'شهر',years:'سنة'}[patient.age_unit]||''):''}</small></div><div class="selected-actions"><button id="clearPatient" class="button button-ghost" type="button">تغيير المريض</button><button id="showPatientHistory" class="button button-secondary" type="button">النتائج التاريخية</button></div>`:'';
+  $('selectedPatient').innerHTML=patient?`<div><strong>${escapeHtml([patient.title,patient.full_name].filter(Boolean).join(' '))}</strong><small>${escapeHtml(patient.phone||'لا يوجد هاتف')} · كود الملف: ${escapeHtml(patient.patient_number||'—')}${patient.age_value!=null?' · العمر: '+escapeHtml(patient.age_value)+' '+({days:'يوم',months:'شهر',years:'سنة'}[patient.age_unit]||''):''}</small></div><div class="selected-actions"><button id="clearPatient" class="button button-ghost" type="button">تغيير المريض</button><button id="showPatientHistory" class="button button-secondary" type="button">النتائج التاريخية</button></div>`:'';
   updateTotals();
   if(patient){$('newPatientDetails').open=false;$('clearPatient').addEventListener('click',()=>setPatient(null));$('showPatientHistory').addEventListener('click',e=>showPatientHistory(e.currentTarget));}
 }
@@ -132,6 +156,7 @@ async function loadBranch(){
   state.stopSync?.();state.stopSync=null;
   state.branch=state.tenant.branches.find(b=>b.id===$('branchSelect').value);if(!state.branch)return;
   rememberWorkspaceSelection(state.tenant.id,state.branch.id);
+  await loadDoctorDirectory();
   state.patient=null;state.selected.clear();state.workday=null;state.staff=[];$('patientMatches').innerHTML='<p class="muted">ابدأ البحث لاختيار مريض مسجل.</p>';setPatient(null);
   $('intakePanel').hidden=true;setReceptionView('intake');$('recentVisits').innerHTML='<p class="muted">جارٍ تحميل الزيارات…</p>';$('balancesList').innerHTML='<p class="muted">جارٍ تحميل المديونيات…</p>';
   state.stopSync=startBackgroundSync({tenantId:state.tenant.id,branchId:state.branch.id});
@@ -232,7 +257,7 @@ async function searchPatients(){
   $('patientMatches').innerHTML='<p class="muted">جارٍ البحث…</p>';
   try{
     const rows=await findPatients({tenantId:state.tenant.id,branchId:state.branch.id,search:term});
-    $('patientMatches').innerHTML=rows.length?rows.map(p=>`<div class="match"><div><strong>${escapeHtml(p.full_name)}</strong><small>${escapeHtml(p.phone||'بدون هاتف')} · كود ${escapeHtml(p.patient_number||'—')}</small></div><button class="button button-secondary" type="button" data-patient="${escapeHtml(p.id)}" role="option" tabindex="0">اختيار المريض</button></div>`).join(''):'<p class="muted">لم يتم العثور على مريض. يمكنك تسجيله كمريض جديد.</p>';
+    $('patientMatches').innerHTML=rows.length?rows.map(p=>`<div class="match"><div><strong>${escapeHtml([p.title,p.full_name].filter(Boolean).join(' '))}</strong><small>${escapeHtml(p.phone||'بدون هاتف')} · كود ${escapeHtml(p.patient_number||'—')}</small></div><button class="button button-secondary" type="button" data-patient="${escapeHtml(p.id)}" role="option" tabindex="0">اختيار المريض</button></div>`).join(''):'<p class="muted">لم يتم العثور على مريض. يمكنك تسجيله كمريض جديد.</p>';
     for(const button of $('patientMatches').querySelectorAll('[data-patient]'))button.addEventListener('click',()=>{const patient=rows.find(p=>p.id===button.dataset.patient);setPatient(patient);notice('تم اختيار المريض.');});
   }catch(error){$('patientMatches').innerHTML='<p class="muted">تعذر البحث: '+escapeHtml(error.message||'خطأ غير معروف')+'</p>';}
 }
@@ -290,7 +315,7 @@ async function addNewPatient(button){
   busy(button,true,'جارٍ حفظ المريض…');
   try{
     const patient=await createPatient({tenantId:state.tenant.id,branchId:state.branch.id,patient:{
-      fullName,phone,dateOfBirth,ageValue:age,ageUnit:unit,patientNumber:$('patientNumberPreview').value,
+      fullName,title:$('patientTitle').value.trim()||null,phone,dateOfBirth,ageValue:age,ageUnit:unit,patientNumber:$('patientNumberPreview').value,
       sex,createdByStaffId:currentStaff()
     }});
     let linkedHistorical=0,linkWarning='';
@@ -313,7 +338,7 @@ async function clearIntake(){
   state.patient=null;state.selected.clear();state.parameters.clear();state.pendingHistoricalLinkIds.clear();setPatient(null);
   $('patientSearch').value='';$('patientMatches').innerHTML='<p class="muted">ابدأ البحث لاختيار مريض مسجل.</p>';
   $('newPatientForm').reset();syncAgeFromDob();$('newPatientHistoricalSuggestions').hidden=true;$('newPatientHistoricalList').replaceChildren();$('newPatientDetails').open=false;$('catalogSearch').value='';
-  $('referredBy').value='';$('visitNotes').value='';$('discount').value='0';$('initialPayment').value='0';$('initialPaymentMethod').value='cash';
+  $('referredBy').value='';$('doctorName').value='';$('doctorTitle').value='';$('visitNotes').value='';$('discount').value='0';$('initialPayment').value='0';$('initialPaymentMethod').value='cash';
   $('postSaveActions').hidden=true;$('paymentReceipt').hidden=true;await newReferenceCodes();renderCatalog();$('patientSearch').focus();
 }
 async function submitVisit(button){
@@ -332,7 +357,7 @@ async function submitVisit(button){
     const localVisit={
       id:localVisitId,tenant_id:state.tenant.id,branch_id:state.branch.id,patient_id:state.patient.id,
       workday_id:state.workday.id,visit_number:visitNumber,visit_work_date:state.workday.work_date,
-      status:'open',is_published:false,created_at:new Date().toISOString(),patient_name:patientSnapshot.full_name,patients:patientSnapshot,
+      status:'open',is_published:false,created_at:new Date().toISOString(),patient_name:[patientSnapshot.title,patientSnapshot.full_name].filter(Boolean).join(' '),patients:patientSnapshot,
     };
     const localVisitTests=[...state.selected].map(testId=>{
       const test=state.catalog.find(row=>row.id===testId),price=state.prices.get(testId);
@@ -358,27 +383,29 @@ async function submitVisit(button){
     const result=await createVisitIntake({
       tenantId:state.tenant.id,branchId:state.branch.id,patientId:state.patient.id,visitNumber,staffId:currentStaff(),
       testIds:[...state.selected],discountAmount:discount,initialPayment:paid,paymentMethod:$('initialPaymentMethod').value,
-      referredBy:$('referredBy').value.trim()||null,notes:$('visitNotes').value.trim()||null,
+      referredBy:[$('doctorTitle').value.trim(),$('doctorName').value.trim()].filter(Boolean).join(' ')||$('referredBy').value.trim()||null,notes:$('visitNotes').value.trim()||null,
       expectedPrices:[...state.selected].map(id=>{const price=state.prices.get(id);return {test_id:id,id:price?.id??null,selling_price:Number(price?.selling_price??0)};}),
       dependsOn:[...new Set(intakeDependencies)],
       localVisit,localVisitTests
     });
     if(result?.queued){
-      state.lastVisit={visitId:result.localVisitId||localVisit.id,visitNumber,patientId:state.patient.id,patientName:state.patient.full_name,local:true,operationId:result.operationId};
+      state.lastVisit={visitId:result.localVisitId||localVisit.id,visitNumber,patientId:state.patient.id,patientName:[state.patient.title,state.patient.full_name].filter(Boolean).join(' '),local:true,operationId:result.operationId};
       $('pendingSyncNotice').hidden=false;$('postSaveTitle').textContent='تم حفظ الزيارة محليًا — جاهزة لتسجيل النتائج';$('postSaveDetail').textContent='تم ربط المريض والزيارة والتحاليل محليًا. يمكنك الانتقال لشاشة النتائج والحفظ والطباعة كمسودة دون اتصال.';
       $('goToResults').hidden=false;$('goToResults').textContent='فتح النتائج دون اتصال';$('newPatientAfterSave').textContent='تسجيل مريض جديد';$('postSaveActions').hidden=false;
       notice(`تم حفظ الزيارة ${visitNumber} محليًا مع ${localVisitTests.length} تحليل. انتقل الآن لتسجيل النتائج.`);
     }else{
       const visitId=result.visitId||result;
-      state.lastVisit={visitId,visitNumber,patientId:state.patient.id,patientName:state.patient.full_name};
+      state.lastVisit={visitId,visitNumber,patientId:state.patient.id,patientName:[state.patient.title,state.patient.full_name].filter(Boolean).join(' ')};
       $('postSaveTitle').textContent='تم حفظ الزيارة والفاتورة بنجاح';
-      $('postSaveDetail').textContent=`المريض: ${state.patient.full_name} · الزيارة: ${visitNumber} · المتبقي: ${money(gross-discount-paid)}`;
+      $('postSaveDetail').textContent=`المريض: ${[state.patient.title,state.patient.full_name].filter(Boolean).join(' ')} · الزيارة: ${visitNumber} · المتبقي: ${money(gross-discount-paid)}`;
       $('goToResults').hidden=false;$('newPatientAfterSave').textContent='تسجيل مريض جديد';$('postSaveActions').hidden=false;
-      if(paid>0)showPaymentReceipt({patientName:state.patient.full_name,visitNumber,amount:paid,method:$('initialPaymentMethod').value,staffName:state.staff.find(s=>s.id===currentStaff())?.display_name});
+      if(paid>0)showPaymentReceipt({patientName:[state.patient.title,state.patient.full_name].filter(Boolean).join(' '),visitNumber,amount:paid,method:$('initialPaymentMethod').value,staffName:state.staff.find(s=>s.id===currentStaff())?.display_name});
       notice(`تم تسجيل الزيارة رقم ${visitNumber} وإضافة ${state.selected.size} تحليلًا.`);
       await loadRecent();await loadBalances();
     }
-    state.selected.clear();renderCatalog();await newReferenceCodes();$('discount').value='0';$('initialPayment').value='0';$('initialPaymentMethod').value='cash';$('referredBy').value='';$('visitNotes').value='';
+    const doctorName=$('doctorName').value.trim(),doctorTitle=$('doctorTitle').value.trim();
+    if(doctorName){try{await rememberDoctor({tenantId:state.tenant.id,branchId:state.branch.id,displayName:doctorName,title:doctorTitle});await loadDoctorDirectory();}catch(error){notice('تم حفظ الزيارة، لكن تعذر حفظ الطبيب في قائمة الاقتراحات: '+(error.message||''),true);}}
+    state.selected.clear();renderCatalog();await newReferenceCodes();$('discount').value='0';$('initialPayment').value='0';$('initialPaymentMethod').value='cash';$('referredBy').value='';$('doctorName').value='';$('doctorTitle').value='';$('visitNotes').value='';
     if(!result?.queued){$('newPatientDetails').open=false;}
     updateTotals();$('postSaveActions').scrollIntoView({behavior:'smooth',block:'center'});
   }catch(error){notice(error.message||'تعذر تسجيل الزيارة. لم يتم تأكيد حفظ الفاتورة.',true);}
@@ -415,10 +442,10 @@ async function loadRecent(){
     const rows=(await getCachedRows('visits',{tenantId:state.tenant.id,branchId:state.branch.id})).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,12);
     host.innerHTML=rows.length?rows.map(v=>`<div class="visit-row"><div><strong>${escapeHtml(v.patient_name||'مريض')}</strong><small>زيارة ${escapeHtml(v.visit_number)} · ${escapeHtml(v.visit_work_date||'محفوظة محليًا')}</small></div><span class="muted">${escapeHtml(v.status||'بانتظار المزامنة')}</span></div>`).join(''):'<p class="muted">لا توجد زيارات محفوظة محليًا.</p>';return;
   }
-  const {data,error}=await getSupabaseClient().from('visits').select('id,tenant_id,branch_id,visit_number,visit_work_date,status,created_at,patients!inner(full_name)').eq('tenant_id',state.tenant.id).eq('branch_id',state.branch.id).order('created_at',{ascending:false}).limit(12);
+  const {data,error}=await getSupabaseClient().from('visits').select('id,tenant_id,branch_id,visit_number,visit_work_date,status,created_at,patients!inner(full_name,title)').eq('tenant_id',state.tenant.id).eq('branch_id',state.branch.id).order('created_at',{ascending:false}).limit(12);
   if(error){host.innerHTML='<p class="muted">تعذر تحديث الزيارات: '+escapeHtml(error.message||'خطأ في الاتصال')+'</p>';throw error;}
-  await cacheRows('visits',(data||[]).map(v=>({...v,patient_name:v.patients?.full_name||'مريض'})));
-  host.innerHTML=data?.length?data.map(v=>`<div class="visit-row"><div><strong>${escapeHtml(v.patients?.full_name||'مريض')}</strong><small>زيارة ${escapeHtml(v.visit_number)} · ${escapeHtml(v.visit_work_date)} · ${escapeHtml(v.status)}</small></div><button class="button button-secondary open-visit-results" type="button" data-visit-id="${escapeHtml(v.id)}">فتح النتائج</button></div>`).join(''):'<p class="muted">لا توجد زيارات مسجلة حتى الآن.</p>';
+  await cacheRows('visits',(data||[]).map(v=>({...v,patient_name:[v.patients?.title,v.patients?.full_name].filter(Boolean).join(' ')||'مريض'})));
+  host.innerHTML=data?.length?data.map(v=>`<div class="visit-row"><div><strong>${escapeHtml([v.patients?.title,v.patients?.full_name].filter(Boolean).join(' ')||'مريض')}</strong><small>زيارة ${escapeHtml(v.visit_number)} · ${escapeHtml(v.visit_work_date)} · ${escapeHtml(v.status)}</small></div><button class="button button-secondary open-visit-results" type="button" data-visit-id="${escapeHtml(v.id)}">فتح النتائج</button></div>`).join(''):'<p class="muted">لا توجد زيارات مسجلة حتى الآن.</p>';
 }
 function goToResults(visitId=state.lastVisit?.visitId){
   if(!visitId){notice('لا يوجد رقم زيارة مؤكد لفتح النتائج.',true);return;}
@@ -435,6 +462,10 @@ document.querySelector('.reception-section-nav')?.addEventListener('click',event
 function focusNewPatient(){ $('newPatientDetails').open=true; $('patientName').focus(); }
 function bindKeyboard(){
   $('patientDob').addEventListener('change',syncAgeFromDob);
+  $('doctorName').addEventListener('change',()=>{
+    const match=state.doctors.find(row=>row.display_name.toLocaleLowerCase()=== $('doctorName').value.trim().toLocaleLowerCase());
+    if(match&&!$('doctorTitle').value)$('doctorTitle').value=match.title||'';
+  });
   $('patientName').addEventListener('input',()=>{clearTimeout(state.historicalSuggestionTimer);state.pendingHistoricalLinkIds.clear();state.historicalSuggestionTimer=setTimeout(()=>searchPotentialHistoricalRecords(),350);});
   $('newPatientDetails').addEventListener('toggle',()=>{if($('newPatientDetails').open)requestAnimationFrame(()=>$('patientName').focus());});
   $('newPatientForm').addEventListener('keydown',e=>{

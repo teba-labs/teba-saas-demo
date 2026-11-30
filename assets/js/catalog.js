@@ -3,6 +3,8 @@ import { loadMyTenantContext } from '../../core/tenant/context.js';
 import { getPreferredTenantId, getPreferredBranchId, rememberWorkspaceSelection } from '../../core/tenant/workspace-selection.js';
 import { listCatalog, listCurrentPrices, listTestParameters, saveCatalogTest, saveTestParameter, setTestParameterActive, setCurrentPrice, setBranchPrice, listMasterCatalogTests, importMasterCatalogTest, setCatalogTestActive } from '../../modules/catalog/repository.js';
 import { parseFormulaExpression, formulaToExpression } from '../../modules/catalog/formula-engine.js';
+const catalogChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('taiba-catalog') : null;
+const notifyCatalogUpdated = () => catalogChannel?.postMessage({type:'catalog-updated',at:Date.now()});
 
 const $ = id => document.getElementById(id);
 const state = { context:null, tenant:null, role:'staff', tests:[], masterTests:[], masterLibraryOpen:false, prices:new Map(), selectedTest:null, parameters:[], selectedParameter:null, busy:false, tenantRequest:0, selectionRequest:0 };
@@ -225,19 +227,19 @@ $('testForm').addEventListener('submit',async e=>{e.preventDefault();if(state.bu
  specimenRequirements:parseTextObject('testSpecimenRequirements'),transportRequirements:parseTextObject('testTransport'),
  stabilityRequirements:parseTextObject('testStability'),rejectionCriteria:$('testRejection').value.split(',').map(x=>x.trim()).filter(Boolean),
  criticalResultPolicy:parseTextObject('testCriticalPolicy'),biosafetyNotes:$('testBiosafety').value,
- reportingNotes:$('testReportingNotes').value,sourceReferences:parseTextReferences('testSources'),clinicalReviewStatus:$('testReviewStatus').value},initialParameter:isNew&&testKind==='individual'?{code:(`RES_${$('testCode').value.trim()}`).slice(0,40),name:$('testName').value.trim(),valueType:'numeric',decimalPlaces:2,displayOrder:0,referenceRanges:[],choices:[],isRequired:true,isActive:true}:undefined});if(isNew&&testKind==='individual'&&saved.queued){await saveTestParameter({tenantId:state.tenant.id,branchId:catalogBranchId(),testId:saved.id,dependsOn:saved.local_operation_id?[saved.local_operation_id]:[],parameter:{code:(`RES_${saved.code}`).slice(0,40),name:saved.name,valueType:'numeric',decimalPlaces:2,displayOrder:0,referenceRanges:[],choices:[],isRequired:true,isActive:true}});}notice(saved.queued?'تم حفظ تعديل التحليل محليًا، وسيظهر للمراجعة عند المزامنة.':isNew&&testKind==='individual'?'تم إنشاء التحليل وإضافة خانة نتيجته تلقائيًا.':'تم حفظ بيانات التحليل.');await loadCatalog();await selectTest(saved.id);}catch(err){notice(err.message||'تعذر حفظ التحليل.',true);}finally{state.busy=false;setBusy(e.currentTarget,false);}});
+ reportingNotes:$('testReportingNotes').value,sourceReferences:parseTextReferences('testSources'),clinicalReviewStatus:$('testReviewStatus').value},initialParameter:isNew&&testKind==='individual'?{code:(`RES_${$('testCode').value.trim()}`).slice(0,40),name:$('testName').value.trim(),valueType:'numeric',decimalPlaces:2,displayOrder:0,referenceRanges:[],choices:[],isRequired:true,isActive:true}:undefined});if(isNew&&testKind==='individual'&&saved.queued){await saveTestParameter({tenantId:state.tenant.id,branchId:catalogBranchId(),testId:saved.id,dependsOn:saved.local_operation_id?[saved.local_operation_id]:[],parameter:{code:(`RES_${saved.code}`).slice(0,40),name:saved.name,valueType:'numeric',decimalPlaces:2,displayOrder:0,referenceRanges:[],choices:[],isRequired:true,isActive:true}});}notice(saved.queued?'تم حفظ تعديل التحليل محليًا، وسيظهر للمراجعة عند المزامنة.':isNew&&testKind==='individual'?'تم إنشاء التحليل وإضافة خانة نتيجته تلقائيًا.':'تم حفظ بيانات التحليل.');notifyCatalogUpdated();await loadCatalog();await selectTest(saved.id);}catch(err){notice(err.message||'تعذر حفظ التحليل.',true);}finally{state.busy=false;setBusy(e.currentTarget,false);}});
 $('activateCatalogTest').addEventListener('click',async e=>{
  const button=e.currentTarget;if(!state.selectedTest||button.disabled)return;
  button.disabled=true;
  try{
   
   const activated=await setCatalogTestActive({tenantId:state.tenant.id,branchId:catalogBranchId(),testId:state.selectedTest,isActive:true});
-  notice(activated.queued?'تم حفظ طلب تفعيل التحليل محليًا للمراجعة عند المزامنة.':'تم تفعيل التحليل. لم تتغير الأسعار أو بيانات الفروع.');
+  notice(activated.queued?'تم حفظ طلب تفعيل التحليل محليًا للمراجعة عند المزامنة.':'تم تفعيل التحليل. لم تتغير الأسعار أو بيانات الفروع.');notifyCatalogUpdated();
   await loadCatalog();await selectTest(activated.id);
  }catch(error){notice(error.message||'تعذر اعتماد تعريف التحليل.',true);}
  finally{button.disabled=false;}
 });
-$('parameterSection').addEventListener('click',async e=>{const edit=e.target.closest('[data-edit-param]');if(edit){editParameter(edit.dataset.editParam);return;}const toggle=e.target.closest('[data-toggle-param]');if(toggle){const p=state.parameters.find(x=>x.id===toggle.dataset.toggleParam);if(!p)return;try{const awaited=await setTestParameterActive({tenantId:state.tenant.id,branchId:catalogBranchId(),testId:state.selectedTest,parameterId:p.id,isActive:!p.is_active});notice(awaited.queued?'تم إيقاف البارامتر.':'تم تنشيط البارامتر.');await loadParameters();}catch(err){notice(err.message,true);}}});
+$('parameterSection').addEventListener('click',async e=>{const edit=e.target.closest('[data-edit-param]');if(edit){editParameter(edit.dataset.editParam);return;}const toggle=e.target.closest('[data-toggle-param]');if(toggle){const p=state.parameters.find(x=>x.id===toggle.dataset.toggleParam);if(!p)return;try{const awaited=await setTestParameterActive({tenantId:state.tenant.id,branchId:catalogBranchId(),testId:state.selectedTest,parameterId:p.id,isActive:!p.is_active});notice(awaited.queued?'تم إيقاف البارامتر.':'تم تنشيط البارامتر.');notifyCatalogUpdated();await loadParameters();}catch(err){notice(err.message,true);}}});
 $('newParameter').addEventListener('click',()=>{resetParameterForm();$('parameterForm').hidden=false;$('parameterForm').scrollIntoView({behavior:'smooth',block:'nearest'});});$('cancelParameter').addEventListener('click',resetParameterForm);
 $('parameterSource').addEventListener('change',updateFormulaFields);
 $('parameterInputMode').addEventListener('change',updateParameterFields);
@@ -266,7 +268,7 @@ $('parameterForm').addEventListener('submit',async e=>{
    isRequired:$('parameterRequired').checked,isActive:$('parameterActive').checked
   };
   const savedParameter=await saveTestParameter({tenantId:state.tenant.id,branchId:catalogBranchId(),testId:state.selectedTest,id:state.selectedParameter||undefined,parameter});
-  notice(savedParameter.queued?'تم حفظ البارامتر محليًا وسيظهر للمراجعة عند المزامنة.':'تم حفظ البارامتر في كتالوج المعمل. سيظهر في الزيارات الجديدة؛ الزيارات المسجلة تحتفظ بنسختها وقت التسجيل.');resetParameterForm();await loadParameters();
+  notice(savedParameter.queued?'تم حفظ البارامتر محليًا وسيظهر للمراجعة عند المزامنة.':'تم حفظ البارامتر في كتالوج المعمل. سيظهر في الزيارات الجديدة؛ الزيارات المسجلة تحتفظ بنسختها وقت التسجيل.');notifyCatalogUpdated();resetParameterForm();await loadParameters();
  }catch(err){notice(err.message||'تعذر حفظ البارامتر.',true);}
  finally{setBusy(form,false);}
 });
@@ -301,6 +303,7 @@ $('importAllMasterLibrary').addEventListener('click',async e=>{
    await new Promise(resolve=>setTimeout(resolve,0));
   }
   await loadCatalog();
+  notifyCatalogUpdated();
   renderMasterCatalog();
   $('masterImportStatus').textContent=`اكتمل: ${imported} جديد · ${skipped} موجود مسبقًا · ${failures.length} أخطاء`;
   if(failures.length)notice(`اكتمل الاستيراد مع ${failures.length} أخطاء. أول خطأ: ${failures[0].code} — ${failures[0].message}`,true);
@@ -316,7 +319,7 @@ $('masterCatalogList').addEventListener('click',async e=>{
  const btn=e.target.closest('[data-import-master]');if(!btn||state.role!=='owner')return;
  btn.disabled=true;
  try{const testId=await importMasterCatalogTest({tenantId:state.tenant.id,masterTestId:btn.dataset.importMaster});
-  await loadCatalog();await selectTest(testId);notice('تم استيراد نسخة مستقلة نشطة. السعر الأساسي الافتراضي صفر ويمكن تعديله لاحقًا.');
+  await loadCatalog();await selectTest(testId);notifyCatalogUpdated();notice('تم استيراد نسخة مستقلة نشطة. السعر الأساسي الافتراضي صفر ويمكن تعديله لاحقًا.');
  }catch(error){notice(error.message||'تعذر استيراد تعريف التحليل.',true);}finally{btn.disabled=false;}
 });
 $('priceBranchSelect').addEventListener('change',()=>loadPrice());

@@ -12,9 +12,9 @@ const state = { context: null, tenant: null, branch: null, workday: null };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const apps = [
   { id:'reception', title:'الاستقبال والزيارات', desc:'تسجيل المرضى والزيارات واختيار التحاليل والتحصيل.', href:'reception.html', icon:'＋', roles:['owner','staff'] },
-  { id:'results', title:'النتائج وتشغيل المعمل', desc:'قائمة العمل وإدخال النتائج والمراجعة واعتماد التقارير.', href:'results-workbench.html', icon:'▤', roles:['owner','staff'] },
+  { id:'results', title:'النتائج وتشغيل المعمل', desc:'قائمة العمل وإدخال النتائج ونشر التقارير.', href:'results-workbench.html', icon:'▤', roles:['owner','staff'] },
   { id:'dashboard', title:'لوحة الإدارة والتحليل', desc:'مؤشرات الأداء والتحصيل والمصروفات ومقارنة الفروع.', href:'dashboard.html', icon:'▥', roles:['owner'] },
-  { id:'catalog', title:'التحاليل والكتالوج', desc:'إدارة التحاليل والبارامترات الفنية؛ الأسعار للمالك فقط.', href:'catalog.html', icon:'⚗', roles:['owner','staff'] },
+  { id:'catalog', title:'التحاليل والكتالوج', desc:'استيراد التحاليل وإدارة البارامترات والرينجات والباقات.', href:'catalog.html', icon:'⚗', roles:['owner','staff'] },
   { id:'publicSite', title:'الموقع العام للمعمل', desc:'إدارة واجهة المعمل والخدمات والباقات والفروع المنشورة.', href:'cms-editor.html', icon:'⌂', roles:['owner'] },
   { id:'workday', title:'يوم العمل والنقدية', desc:'فتح وإغلاق اليوم ومتابعة التحصيل والمصروفات.', href:'workday.html', icon:'◷', roles:['owner','staff'], secondary:true },
   { id:'sync', title:'المزامنة والنسخ المحلي', desc:'متابعة العمليات المعلقة والتعارضات وحالة البيانات المحلية.', href:'sync-center.html', icon:'⟳', roles:['owner','staff'], secondary:true },

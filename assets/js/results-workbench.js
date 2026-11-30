@@ -234,11 +234,11 @@ async function refreshWork() {
   state.previewedVisits.clear();
   $('contextStatus').textContent = 'جارٍ تحديث قائمة العمل…';
   const url = new URL(globalThis.location.href);
-  const requestedVisitId = url.searchParams.get('visit_id');
+  let requestedVisitId = url.searchParams.get('visit_id');
   if (requestedVisitId) {
     const maps = await offlineDb.sync_meta.toArray();
     const resolved = maps.find(row => row.tenant_id === state.tenant.id && row.branch_id === state.branch.id && row.local_visit_id === requestedVisitId && row.server_visit_id);
-    if (resolved) { url.searchParams.set('visit_id', resolved.server_visit_id); globalThis.history.replaceState({}, '', url); }
+    if (resolved) { requestedVisitId=resolved.server_visit_id; url.searchParams.set('visit_id', resolved.server_visit_id); globalThis.history.replaceState({}, '', url); }
   }
   let result = await listBranchWorkPage({ tenantId: state.tenant.id, branchId: state.branch.id, page: state.workPage, pageSize: state.workPageSize });
   const lastPage = Math.max(0, Math.ceil(result.count / state.workPageSize) - 1);
@@ -259,7 +259,17 @@ async function refreshWork() {
   $('workPageStatus').textContent = `صفحة ${state.workPage + 1} من ${Math.max(1, Math.ceil(state.workCount / state.workPageSize))} · ${state.workCount} تحليل`;
   $('prevWorkPage').disabled = state.workPage === 0;
   $('nextWorkPage').disabled = (state.workPage + 1) * state.workPageSize >= state.workCount;
+  if(requestedVisitId && !state.work.some(item=>item.visit_id===requestedVisitId)){
+    try{
+      const targeted=await listVisitWorkForReport({tenantId:state.tenant.id,branchId:state.branch.id,visitId:requestedVisitId});
+      if(targeted.length)state.work=[...targeted,...state.work];
+    }catch{}
+  }
   await renderWork();
+  if(requestedVisitId){
+    const target=[...document.querySelectorAll('.work-card')].find(card=>card.dataset.visitId===requestedVisitId);
+    if(target){target.classList.add('requested-visit');requestAnimationFrame(()=>target.scrollIntoView({behavior:'smooth',block:'start'}));}
+  }
 }
 
 async function renderWork() {
@@ -299,16 +309,16 @@ async function renderWork() {
   }
   host.innerHTML = '';
   for (const [visitId, group] of byVisit) {
-    const card = document.createElement('article'); card.className = 'work-card'; card.dataset.visitId = visitId; card.dataset.patientPhone = group.visit?.patients?.phone || ''; card.dataset.patientName = group.visit?.patients?.full_name || ''; card.dataset.patientAge = group.visit?.patients?.age_value ?? group.visit?.patients?.age_years ?? ''; card.dataset.patientAgeUnit = group.visit?.patients?.age_unit || (group.visit?.patients?.age_years != null ? 'years' : ''); card.dataset.patientSex = group.visit?.patients?.sex || ''; card.dataset.visitDate = group.visit?.visit_work_date || ''; card.dataset.visitNumber = group.visit?.visit_number || ''; card.dataset.published = String(Boolean(group.visit?.is_published)); card.dataset.visitStatus = group.visit?.status || 'open';
-    const visitTitle = `زيارة ${group.visit?.visit_number ?? '—'} · ${group.visit?.patients?.full_name ?? 'مريض'}`;
+    const card = document.createElement('article'); card.className = 'work-card'; card.dataset.visitId = visitId; card.dataset.patientPhone = group.visit?.patients?.phone || ''; card.dataset.patientName = [group.visit?.patients?.title,group.visit?.patients?.full_name].filter(Boolean).join(' '); card.dataset.patientAge = group.visit?.patients?.age_value ?? group.visit?.patients?.age_years ?? ''; card.dataset.patientAgeUnit = group.visit?.patients?.age_unit || (group.visit?.patients?.age_years != null ? 'years' : ''); card.dataset.patientSex = group.visit?.patients?.sex || ''; card.dataset.visitDate = group.visit?.visit_work_date || ''; card.dataset.visitNumber = group.visit?.visit_number || ''; card.dataset.published = String(Boolean(group.visit?.is_published)); card.dataset.visitStatus = group.visit?.status || 'open';
+    const visitTitle = `زيارة ${group.visit?.visit_number ?? '—'} · ${[group.visit?.patients?.title,group.visit?.patients?.full_name].filter(Boolean).join(' ') || 'مريض'}`;
     const isPublished = Boolean(group.visit?.is_published);
     const hasCompletedTests = group.items.some(item => item.status === 'completed');
-    const hasPendingTests = group.items.some(item => item.status !== 'completed');
+    const hasPendingTests = group.items.some(item => !['completed','cancelled'].includes(item.status));
     const hasAnySavedResults = group.items.some(item => (resultsByTest.get(item.id)||[]).length>0);
     const isPartialPublished = state.partialPublishedVisits.has(visitId);
     const canPrintPartial = hasAnySavedResults && !isPublished;
-    const canPublishPartial = state.portalEnabled && hasAnySavedResults && !isPublished;
-    const canPublishReport = state.portalEnabled && isPublished;
+    const canPublishPartial = state.portalEnabled && hasAnySavedResults && hasPendingTests && !isPublished;
+    const canPublishReport = state.portalEnabled && hasCompletedTests && !hasPendingTests && group.visit?.status !== 'cancelled';
     const itemsMarkup = group.items.map(item => {
       const locked = item.status === 'completed';
       const canCorrectApproved = group.visit?.status === 'approved' && !isPublished && state.tenant?.accountType === 'owner';
@@ -342,7 +352,7 @@ async function renderWork() {
       <div class="actions"><button class="button button-secondary print-visit-report" data-visit-id="${escapeHtml(visitId)}" ${!isPublished && group.visit?.status !== 'approved' && !hasCompletedTests && !hasAnySavedResults ? 'disabled' : ''}>${canPrintPartial ? 'معاينة وطباعة النتائج المحفوظة' : 'طباعة التقرير بإعدادات المعمل / حفظ PDF'}</button></div>
       ${!isPublished && hasAnySavedResults ? `<div class="actions"><button class="button button-secondary mark-work-copy-delivered" data-visit-id="${escapeHtml(visitId)}" ${state.deliveryStatus.get(visitId)?.delivery_status ? 'disabled' : ''}>تسجيل تسليم نسخة عمل مطبوعة</button></div>` : ''}
       <div class="actions"><button class="button button-secondary select-historical-report" data-visit-id="${escapeHtml(visitId)}" type="button">اختيار نتائج تاريخية لإضافتها للتقرير (اختياري)</button></div><div class="historical-report-picker" data-historical-picker="${escapeHtml(visitId)}" hidden></div>
-      <div class="file-row report-publish-row"><p class="muted">احفظ النتائج أولًا، ثم عاينها وانشر النتائج المسجلة على بوابة المريض.</p><button class="button publish-report" data-visit-id="${escapeHtml(visitId)}" ${!canPublishReport ? 'disabled' : ''}>${!state.portalEnabled ? 'بوابة المريض غير مفعلة' : 'نشر نسخة مصححة'}</button>${canPublishPartial ? '<button class="button button-secondary publish-partial-report" data-partial="true" data-visit-id="' + escapeHtml(visitId) + '">' + (isPartialPublished ? 'نشر تحديث النتائج' : 'نشر النتائج المحفوظة') + '</button>' : ''}</div>
+      <div class="file-row report-publish-row"><p class="muted">احفظ النتائج أولًا، ثم عاينها وانشر النتائج المسجلة على بوابة المريض.</p><button class="button publish-report" data-visit-id="${escapeHtml(visitId)}" ${!canPublishReport ? 'disabled' : ''}>${!state.portalEnabled ? 'بوابة المريض غير مفعلة' : isPublished ? 'نشر النسخة المصححة' : 'نشر التقرير النهائي'}</button>${canPublishPartial ? '<button class="button button-secondary publish-partial-report" data-partial="true" data-visit-id="' + escapeHtml(visitId) + '">' + (isPartialPublished ? 'نشر تحديث النتائج' : 'نشر النتائج المحفوظة') + '</button>' : ''}</div>
       ${isPartialPublished && state.portalEnabled && group.visit?.patients?.phone ? '<div class="actions"><button class="button button-secondary share-partial-report" data-visit-id="' + escapeHtml(visitId) + '">إرسال رابط النتائج عبر واتساب</button></div>' : ''}
       ${isPublished && state.portalEnabled && group.visit?.patients?.phone ? '<div class="actions"><button class="button button-secondary share-published-report" data-visit-id="' + escapeHtml(visitId) + '">إرسال رابط التقرير المصحح عبر واتساب</button></div>' : ''}
       ${hasAnySavedResults && !state.portalEnabled && state.portalConfigKnown && group.visit?.patients?.phone ? '<div class="actions"><button class="button button-secondary share-direct-report" data-visit-id="' + escapeHtml(visitId) + '">إرسال نسخة PDF عبر واتساب</button></div><p class="muted">متاح بدون بوابة مرضى؛ يتم تجهيز ملف PDF محليًا على الجهاز دون رفعه إلى السحابة.</p>' : ''}
@@ -701,12 +711,13 @@ async function printVisitReport(visitId, win, { autoPrint = true } = {}) {
   let rows = await listResultsForVisitTests({ tenantId: state.tenant.id, visitTestIds: allVisitItems.map(item => item.id) });
   const hasSavedResults = rows.length > 0;
   // Saved cloud results can be issued immediately; visit-wide approval is not required.
-  const partialReport = !localOffline && globalThis.navigator?.onLine !== false && !serverApproved && (hasSavedResults || hasCompletedTests);
+  const allTestsCompleted = allVisitItems.some(item => item.status === 'completed') && allVisitItems.every(item => ['completed','cancelled'].includes(item.status));
+  const partialReport = !localOffline && globalThis.navigator?.onLine !== false && !serverApproved && !allTestsCompleted && (hasSavedResults || hasCompletedTests);
   const visitItems = partialReport
     ? allVisitItems.filter(item => item.status === 'completed' || rows.some(row => row.visit_test_id === item.id))
     : allVisitItems;
   if (partialReport) rows = rows.filter(row => visitItems.some(item => item.id === row.visit_test_id));
-  const canPrint = serverApproved || localOffline || partialReport;
+  const canPrint = serverApproved || allTestsCompleted || localOffline || partialReport;
   if (globalThis.navigator?.onLine === false || localOffline) {
     const pending = await listPendingDraftResults({ tenantId: state.tenant.id, branchId: state.branch.id });
     const maps = await offlineDb.sync_meta.toArray();
@@ -793,7 +804,7 @@ async function printVisitReport(visitId, win, { autoPrint = true } = {}) {
     (identitySideText ? '<span>' + identitySideText + '</span>' : '') + '</div>';
   const centerLogo = print.showLogo === false ? '' : (logo ? '<img class="lab-logo" src="' + escapeHtml(logo) + '" alt="Laboratory logo">' : '<span class="logo-placeholder">' + escapeHtml(labNameEn) + '</span>');
   const patientMetaHtml = '<div class="patient-header-meta">' +
-    '<div><b>Patient Name</b><span>' + escapeHtml(patient.full_name || '-') + '</span></div>' +
+    '<div><b>Patient Name</b><span>' + escapeHtml([patient.title,patient.full_name].filter(Boolean).join(' ') || '-') + '</span></div>' +
     '<div><b>Patient ID</b><span>' + escapeHtml(patient.patient_number || '-') + '</span></div>' +
     '<div><b>Visit Number</b><span>' + escapeHtml(visit.visit_number || '-') + '</span></div>' +
     '<div><b>Age / Sex</b><span>' + escapeHtml(patient.age_years ?? patient.age_value ?? '-') + ' ' + escapeHtml((patient.age_unit==='months'||patient.age_unit==='month')?'Months':(patient.age_unit==='days'||patient.age_unit==='day')?'Days':'Years') + ' / ' + escapeHtml(/^(male|m|ذكر)$/i.test(String(patient.sex||''))?'Male':/^(female|f|أنثى|انثى)$/i.test(String(patient.sex||''))?'Female':patient.sex || '-') + '</span></div>' +
@@ -1221,7 +1232,7 @@ async function publish(button) {
     const visitState=state.work.find(item=>item.visit_id===visitId)?.visits;
     if(!visitState)throw new Error('تعذر تحديد الزيارة المراد نشرها.');
     if(partial && visitState.is_published)throw new Error('هذه الزيارة لها تقرير منشور بالفعل؛ استخدم مسار تصحيح التقرير.');
-    if(!partial && visitState.status!=='approved'&&!visitState.is_published)throw new Error('اعتمد الزيارة بالكامل قبل نشر التقرير.');
+    if(!partial && visitState.status==='cancelled')throw new Error('لا يمكن نشر زيارة ملغاة.');
     if(!state.previewedVisits.has(visitId))throw new Error('افتح معاينة نتائج الزيارة وراجع التقرير قبل النشر.');
     const reportHtml=state.reportPreviewHtml.get(visitId);
     if(!reportHtml)throw new Error('معاينة التقرير غير موجودة في الذاكرة. افتح المعاينة مرة أخرى ثم أعد النشر.');
@@ -1237,7 +1248,7 @@ async function publish(button) {
     if(partial){
       const savedResults=await listResultsForVisitTests({tenantId:state.tenant.id,visitTestIds:allVisitItems.map(item=>item.id)});
       if(!savedResults.length)throw new Error('احفظ نتيجة واحدة على الأقل قبل نشر التقرير الجزئي.');
-    }else if(allVisitItems.some(item=>item.status!=='completed'))throw new Error('لا يمكن نشر التقرير النهائي قبل اكتمال جميع التحاليل.');
+    }else if(!allVisitItems.some(item=>item.status==='completed')||allVisitItems.some(item=>!['completed','cancelled'].includes(item.status)))throw new Error('لا يمكن نشر التقرير النهائي قبل اكتمال جميع التحاليل.');
     const isCorrection=allVisitItems[0]?.visits?.is_published||state.work.some(item=>item.visit_id===visitId&&item.visits?.is_published);
     const reason=isCorrection?'إصدار نسخة محدثة بعد تصحيح نتيجة':'';
 

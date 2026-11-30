@@ -6,7 +6,7 @@ const db = () => getSupabaseClient();
 export async function listBranchWork({ tenantId, branchId } = {}) {
   if (!tenantId || !branchId) throw new Error('tenantId and branchId are required.');
   const { data, error } = await db().from(TABLES.visitTests)
-    .select('id, visit_id, test_id, test_code_snapshot, test_name_snapshot, technical_snapshot, status, created_at, visits!inner(visit_number, visit_work_date, status, is_published, patients!inner(id, full_name, patient_number))')
+    .select('id, visit_id, test_id, test_code_snapshot, test_name_snapshot, technical_snapshot, status, created_at, visits!inner(visit_number, visit_work_date, status, is_published, patients!inner(id, full_name, title, patient_number))')
     .eq('tenant_id', tenantId).eq('branch_id', branchId)
     .neq('status', 'cancelled').order('created_at');
   if (error) throw error;
@@ -41,7 +41,7 @@ export async function listBranchWorkPage({ tenantId, branchId, page = 0, pageSiz
   };
   if (globalThis.navigator?.onLine === false) return localWorklist();
   let query = db().from(TABLES.visitTests)
-    .select('id, tenant_id, branch_id, visit_id, test_id, test_code_snapshot, test_name_snapshot, technical_snapshot, status, created_at, tests_catalog(test_kind), visits!inner(id, patient_id, visit_number, visit_work_date, status, is_published, workbench_hidden_at, patients!inner(id, full_name, patient_number, phone, age_years, sex))', { count: 'exact' })
+    .select('id, tenant_id, branch_id, visit_id, test_id, test_code_snapshot, test_name_snapshot, technical_snapshot, status, created_at, tests_catalog(test_kind), visits!inner(id, patient_id, visit_number, visit_work_date, status, is_published, workbench_hidden_at, patients!inner(id, full_name, title, patient_number, phone, age_years, sex))', { count: 'exact' })
     .eq('tenant_id', tenantId).eq('branch_id', branchId)
     .neq('status', 'cancelled').neq('visits.status', 'cancelled').is('visits.workbench_hidden_at', null);
   if (requestedVisitId) query = query.eq('visit_id', requestedVisitId);
@@ -75,7 +75,7 @@ export async function listVisitWorkForReport({ tenantId, branchId, visitId } = {
   };
   if (globalThis.navigator?.onLine === false) return localReportWork();
   const { data, error } = await db().from(TABLES.visitTests)
-    .select('id, visit_id, test_id, test_code_snapshot, test_name_snapshot, technical_snapshot, status, created_at, tests_catalog(test_kind), visits!inner(id, patient_id, visit_number, visit_work_date, status, is_published, patients!inner(id, full_name, patient_number, phone, age_years, sex))')
+    .select('id, visit_id, test_id, test_code_snapshot, test_name_snapshot, technical_snapshot, status, created_at, tests_catalog(test_kind), visits!inner(id, patient_id, visit_number, visit_work_date, status, is_published, patients!inner(id, full_name, title, patient_number, phone, age_years, sex))')
     .eq('tenant_id', tenantId).eq('branch_id', branchId).eq('visit_id', visitId)
     .neq('status', 'cancelled').neq('visits.status', 'cancelled')
     .order('created_at').order('id');
@@ -102,7 +102,7 @@ export async function setVisitTestStatus({ tenantId, branchId, visitTestId, stat
 export async function listHiddenWorkbenchVisits({ tenantId, branchId, limit = 100 } = {}) {
   if (!tenantId || !branchId) throw new Error('tenantId and branchId are required.');
   const { data, error } = await db().from(TABLES.visits)
-    .select('id, visit_number, visit_work_date, status, workbench_hidden_at, workbench_hidden_reason, patients!inner(full_name,patient_number)')
+    .select('id, visit_number, visit_work_date, status, workbench_hidden_at, workbench_hidden_reason, patients!inner(full_name,title,patient_number)')
     .eq('tenant_id', tenantId).eq('branch_id', branchId)
     .not('workbench_hidden_at', 'is', null)
     .order('workbench_hidden_at', { ascending: false }).limit(Math.min(200, Math.max(1, Number(limit) || 100)));
