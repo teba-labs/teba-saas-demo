@@ -104,6 +104,7 @@
                 <summary>＋ تسجيل مريض جديد</summary>
                 <form id="newPatientForm" class="new-patient-form">
                   <div class="form-grid patient-fields">
+                    <label for="patientTitle">لقب المريض (اختياري)<input id="patientTitle" maxlength="40" autocomplete="honorific-prefix" placeholder="أ/ د/ أ.د"></label>
                     <label for="patientName">اسم المريض <b>*</b><input id="patientName" maxlength="160" required autocomplete="off" placeholder="الاسم بالكامل"></label>
                     <label for="patientPhone">رقم الهاتف (اختياري)<input id="patientPhone" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" placeholder="01xxxxxxxxx"></label>
                     <label for="patientAge">العمر <b>*</b><span class="age-control"><input id="patientAge" type="number" min="0" step="any" inputmode="decimal" required placeholder="اكتب العمر"><select id="patientAgeUnit" aria-label="وحدة العمر" required><option value="" disabled selected>الوحدة</option><option value="years">سنة</option><option value="months">شهر</option><option value="days">يوم</option></select></span></label>
@@ -125,6 +126,8 @@
               <div class="form-grid visit-meta">
                 <label for="visitNumber">رقم الزيارة<input id="visitNumber" readonly></label>
                 <label for="visitDate">تاريخ الزيارة<input id="visitDate" readonly></label>
+                <label for="doctorTitle">لقب الطبيب (اختياري)<input id="doctorTitle" maxlength="60" list="doctorTitleOptions" placeholder="دكتور / استشاري"><datalist id="doctorTitleOptions"><option value="دكتور"></option><option value="دكتورة"></option><option value="أستاذ دكتور"></option><option value="أستاذة دكتورة"></option><option value="استشاري"></option><option value="أخصائي"></option><option value="أخصائية"></option></datalist></label>
+                <label for="doctorName">اسم الطبيب (اختياري)<input id="doctorName" maxlength="120" list="doctorNameOptions" placeholder="اسم الطبيب"><datalist id="doctorNameOptions"></datalist></label>
                 <label for="referredBy">الطبيب / جهة التحويل (اختياري)<input id="referredBy" maxlength="160" placeholder="اسم الطبيب إن وجد"></label>
               </div>
               <label for="visitNotes">ملاحظات (اختياري)<textarea id="visitNotes" rows="2" maxlength="1000" placeholder="أي ملاحظات تخص الزيارة"></textarea></label>
