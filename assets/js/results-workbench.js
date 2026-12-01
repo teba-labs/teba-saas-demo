@@ -195,10 +195,29 @@ async function startWorkspace() {
   await selectTenant(tenantSelect.value);
 }
 
+async function loadTenantPlan(tenantId){
+  if(state.tenant?.accountType!=='owner')return null;
+  const cacheKey='tenant-plan:'+tenantId;
+  if(globalThis.navigator?.onLine===false){const cached=await offlineDb.sync_meta.get(cacheKey);return cached?.value||null;}
+  try{
+    const {data,error}=await getSupabaseClient().from('subscriptions')
+      .select('status,starts_at,ends_at,trial_ends_at,subscription_plans(plan_code,plan_name)')
+      .eq('tenant_id',tenantId).order('created_at',{ascending:false}).limit(1).maybeSingle();
+    if(error)throw error;
+    const plan=data?{status:data.status,planCode:data.subscription_plans?.plan_code||null,planName:data.subscription_plans?.plan_name||null,trialEndsAt:data.trial_ends_at||null}:null;
+    await offlineDb.sync_meta.put({key:cacheKey,value:plan,cached_at:new Date().toISOString()});
+    return plan;
+  }catch(error){
+    if(/fetch|network|offline/i.test(error?.message||'')){const cached=await offlineDb.sync_meta.get(cacheKey);return cached?.value||null;}
+    throw error;
+  }
+}
+
 async function selectTenant(tenantId) {
   state.tenant = state.context.tenants.find(t => t.id === tenantId);
   if (!state.tenant) return;
   rememberWorkspaceSelection(state.tenant.id);
+  state.tenantPlan=await loadTenantPlan(state.tenant.id).catch(()=>null);
   const branches = state.tenant.branches ?? [];
   $('branchSelect').innerHTML = branches.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join('');
   $('branchSelect').onchange = () => loadBranch();
@@ -276,7 +295,7 @@ async function refreshWork() {
   state.work = result.rows.map(row=>{const local=localVisitById.get(row.visit_id);const marker=approvalByVisit.get(row.visit_id);const approvalStatus=marker?.approval_status==='pending_server_validation'?'pending_server_validation':marker?.approval_status==='conflict'?'local_approval_conflict':local?.local_approval_status;return approvalStatus?{...row,visits:{...(row.visits||{}),local_approval_status:approvalStatus,local_approved_at:marker?.approved_at||local?.local_approved_at,local_approved_by_staff_id:marker?.approved_by_staff_id||local?.local_approved_by_staff_id}}:row;});
   state.workCount = result.count;
   $('contextStatus').textContent = `الفرع: ${state.branch.name} · ${state.workCount} تحليل قيد المتابعة`;
-  $('resultsIdentity').textContent = `${state.tenant.name} · ${state.branch.name} · ${state.staff.find(row=>row.id===$('staffSelect').value)?.display_name||'حساب المالك'} · ${state.tenant.accountType==='owner'?'مالك المعمل':'موظف تشغيل'}${sessionOfflineLabel()}`;
+  $('resultsIdentity').textContent = `${state.tenant.name} · ${state.branch.name} · ${state.staff.find(row=>row.id===$('staffSelect').value)?.display_name||'حساب المالك'} · ${state.tenant.accountType==='owner'?'مالك المعمل':'موظف تشغيل'}${state.tenant.accountType==='owner'&&state.tenantPlan?.planName?' · الباقة: '+state.tenantPlan.planName:''}${sessionOfflineLabel()}`;
   const pager = $('workPager');
   pager.hidden = state.workCount <= state.workPageSize;
   $('workPageStatus').textContent = `صفحة ${state.workPage + 1} من ${Math.max(1, Math.ceil(state.workCount / state.workPageSize))} · ${state.workCount} تحليل`;
