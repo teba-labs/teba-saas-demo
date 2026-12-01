@@ -1,0 +1,26 @@
+# Results workbench authentication and navigation — 2026-12-01
+
+## Applied on main
+- Added `app/login.html` and `assets/js/login.js` as the shared sign-in entry point.
+- The results workbench no longer renders its own email/password form. An unauthenticated user is redirected to the shared login page and returned to the requested workbench after sign-in.
+- The main launcher routes unauthenticated users through the same login page.
+- Preserved `signInWithEmail` / cached offline authentication from `core/auth/session.js`; the login screen reports online/offline state.
+- The results workbench resolves tenant and branch membership from `loadMyTenantContext()`. Employee staff identity is auto-selected from the authenticated `auth_user_id` mapping when one active staff record exists for the selected branch; branch and tenant pickers are disabled when only one authorized choice exists.
+- Added worklist text/status filters and status counters scoped explicitly to the currently loaded page (100 records), with the existing server pagination retained.
+- Advanced the service-worker shell cache to v111 and added the new login page and module to the required offline app shell.
+- Added static contract coverage for the shared login route and page-scoped worklist filters.
+
+## Supabase verification
+- Target project `hgqwpykeazuzceeiumjg` was `ACTIVE_HEALTHY`.
+- Existing `staff_directory.auth_user_id` mapping and database triggers already enforce authenticated employee staff identity on `visits`, `visit_tests`, `test_results`, `report_versions`, and `audit_logs`.
+- Existing audit columns include actor user/staff IDs, tenant/branch, old/new data and timestamp.
+- Existing RLS policies are branch-scoped for staff directory, visits, visit tests, test results and report versions; audit log reads are owner-scoped. No database migration was needed or applied.
+
+## Deliberate boundaries
+- Search and counters are page-local, not presented as whole-branch totals. Server-side pagination remains intact.
+- Barcode search and a Free/Demo plan badge are not fabricated: the current verified schema did not expose a confirmed barcode or plan/subscription field in the inspected model. Add either only after its authoritative source is identified.
+- Existing report publication remains flexible; no doctor-approval gate was added.
+- No production data, RLS policies, schema, Offline outbox, cached identity, result save/publish logic, or historical archive records were changed.
+
+## Verification
+GitHub Actions runs are triggered by each push to main. This document records implementation scope; final CI status is read from the run for the final commit.
