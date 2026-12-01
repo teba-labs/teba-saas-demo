@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taiba-smart-lab-shell-v114';
+const CACHE_NAME = 'taiba-smart-lab-shell-v115';
 const APP_SHELL = [
   './app/manifest.webmanifest', './app/icons/icon-192.svg', './app/icons/icon-512.svg',
   './app/index.html', './app/site-preview.html', './website/index.html', './website/site.css', './website/public-site-ui.js', './app/catalog.html', './app/reception.html', './app/workday.html', './app/results-workbench.html', './app/result-entry.html', './app/sync-center.html',
@@ -6,7 +6,7 @@ const APP_SHELL = [
   './assets/css/app-viewport.css', './assets/css/app-home.css', './assets/css/catalog.css', './assets/css/reception.css', './assets/css/workday.css', './assets/css/results-workbench.css', './assets/css/sync-center.css',
   './assets/css/dashboard.css', './assets/css/theme-system.css', './assets/css/cms-editor.css', './assets/css/platform-admin.css', './assets/css/site-management.css', './assets/css/settings-center.css', './assets/css/data-import.css',
   './assets/js/site-preview.js', './website/public-site-page.js', './assets/js/theme-controller.js', './assets/js/tenant-branding.js', './assets/js/app-home.js', './assets/js/catalog.js', './assets/js/reception.js', './assets/js/reception-visit-history.js', './assets/js/workday.js', './assets/js/results-workbench.js', './assets/js/results-workbench-layout.js', './portal/lookup.js', './assets/js/sync-center.js',
-  './assets/css/app-home.css?v=progressive-20261126-v2', './assets/js/app-home.js?v=progressive-20261126-v2',
+  './assets/css/app-home.css?v=progressive-20261201-auth-v1', './assets/js/app-home.js?v=progressive-20261201-auth-v1',
   './assets/css/catalog.css?v=catalog-workspace-20261126-v2', './assets/js/catalog.js?v=catalog-workspace-20261126-v2',
   './assets/js/catalog.js?v=catalog-ops-20261130-v1',
   './assets/js/results-workbench.js?v=visit-results-management-20261130-staff-publish-v3',
@@ -27,7 +27,8 @@ const REQUIRED_APP_SHELL = [
   './app/index.html', './app/reception.html', './app/manifest.webmanifest',
   './app/icons/icon-192.svg', './app/icons/icon-512.svg',
   './assets/js/reception.js', './assets/js/results-workbench.js', './modules/reception/doctor-directory.js',
-  './assets/js/results-workbench.js?v=visit-results-management-20261128-cas-v1',
+  './assets/js/results-workbench.js?v=visit-results-management-20261201-auth-v1',
+  './assets/css/results-workbench.css?v=results-workspace-20261201-auth-v1',
   './assets/js/sync-center.js', './modules/ui/keyboard-navigation.js',
   './core/supabase-client.js', './offline/database.js', './offline/outbox.js',
   './offline/supabase-adapters.js',
