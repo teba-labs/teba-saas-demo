@@ -18,7 +18,7 @@
 
 ## Deliberate boundaries
 - Search and counters are page-local, not presented as whole-branch totals. Server-side pagination remains intact.
-- Barcode search and a Free/Demo plan badge are not fabricated: the current verified schema did not expose a confirmed barcode or plan/subscription field in the inspected model. Add either only after its authoritative source is identified.
+- Barcode search is not fabricated because no confirmed barcode field exists in the inspected schema. The owner-only subscription badge reads the actual `subscriptions` → `subscription_plans.plan_name` record; it does not infer Free/Demo when no subscription row exists.
 - Existing report publication remains flexible; no doctor-approval gate was added.
 - No production data, RLS policies, schema, Offline outbox, cached identity, result save/publish logic, or historical archive records were changed.
 
