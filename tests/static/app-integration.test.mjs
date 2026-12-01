@@ -10,7 +10,10 @@ test('unified Arabic launcher exists and loads authenticated tenant context', ()
   const html = read('app/index.html');
   const js = read('assets/js/app-home.js');
   assert.match(html, /lang="ar" dir="rtl"/);
-  assert.match(html, /id="loginForm"/);
+  assert.doesNotMatch(html, /id="loginForm"/);
+  assert.doesNotMatch(html, /id="loginPanel"/);
+  assert.match(js, /login\.html\?next=index\.html/);
+  assert.doesNotMatch(js, /signInWithEmail/);
   assert.match(html, /id="tenantSelect"/);
   assert.match(html, /id="branchSelect"/);
   assert.match(html, /id="workdayTitle"/);
