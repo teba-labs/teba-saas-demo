@@ -74,4 +74,6 @@ test('results workbench keeps scoped quick filters and a clear page-local count 
   assert.match(page, /id="planBadge"/);
   assert.ok(script.includes('subscription_plans(plan_code,plan_name)'));
   assert.ok(script.includes('state.sessionOffline = Boolean(session.offline)'));
+  assert.ok(script.includes("item.worklistStatus=item.status==='completed'?'completed'"));
+  assert.ok(script.includes("resultsByTest.get(item.id)?.length?'in_progress':'pending'"));
 });
