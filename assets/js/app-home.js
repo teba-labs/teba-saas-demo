@@ -139,10 +139,7 @@ async function selectBranch(id) {
 }
 async function start() {
   const session = await getCurrentSession();
-  if (!session) {
-    $('loginPanel').hidden = false; $('workspace').hidden = true; $('signOut').hidden = true;
-    return;
-  }
+  if (!session) { globalThis.location.replace('login.html?next=index.html'); return; }
   state.context = await loadMyTenantContext();
   if (!state.context.tenants?.length) throw new Error('الحساب لا يملك معملًا نشطًا.');
   $('loginPanel').hidden = true; $('workspace').hidden = false; $('signOut').hidden = false;
