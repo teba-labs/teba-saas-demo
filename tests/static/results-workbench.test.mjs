@@ -78,6 +78,9 @@ test('results workbench keeps scoped quick filters and a clear page-local count 
   assert.ok(script.includes('state.sessionOffline = Boolean(session.offline)'));
   assert.ok(script.includes("item.worklistStatus=item.status==='completed'"));
   assert.ok(script.includes("resultsByTest.get(item.id)?.length?'in_progress':'pending'"));
+  assert.ok(script.includes('function workStatusLabel(status)'));
+  assert.ok(script.includes('statusClass'));
+  assert.ok(read('assets/css/results-workbench.css').includes('.pill.status-progress'));
   const launcher=read('app/index.html'); const launcherScript=read('assets/js/app-home.js');
   assert.doesNotMatch(launcher, /id="loginForm"/); assert.doesNotMatch(launcher, /id="loginPanel"/);
   assert.ok(launcherScript.includes('login.html?next=index.html'));
