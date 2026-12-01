@@ -169,7 +169,7 @@ function applyWorkFilters(){
  const query=String($('workSearch')?.value||'').trim().toLocaleLowerCase('ar');
  const status=$('workStatusFilter')?.value||'all';
  const counts={pending:0,in_progress:0,completed:0};
- for(const row of state.work){if(counts[row.status]!==undefined)counts[row.status]++;}
+ for(const row of state.work){const rowStatus=row.worklistStatus||row.status;if(counts[rowStatus]!==undefined)counts[rowStatus]++;}
  $('workStatusCounts').innerHTML='<span>انتظار: '+counts.pending+'</span><span>جارٍ العمل: '+counts.in_progress+'</span><span>مكتمل: '+counts.completed+'</span><span>إجمالي الصفحة: '+state.work.length+'</span>';
  for(const card of host.querySelectorAll('.work-card')){
   const name=String(card.dataset.patientName||'').toLocaleLowerCase('ar'),number=String(card.dataset.visitNumber||'').toLocaleLowerCase('ar');
@@ -331,6 +331,7 @@ async function renderWork() {
     if (!resultsByTest.has(result.visit_test_id)) resultsByTest.set(result.visit_test_id, []);
     resultsByTest.get(result.visit_test_id).push(result);
   }
+  for(const item of state.work)item.worklistStatus=item.status==='completed'?'completed':(resultsByTest.get(item.id)?.length?'in_progress':'pending');
   if (globalThis.navigator?.onLine !== false && state.work.length) {
     try {
       const {data,error}=await getSupabaseClient().from('report_versions')
@@ -384,7 +385,7 @@ async function renderWork() {
       }).join('')}</fieldset>`).join('');
       const isCulture = String(item.test_code_snapshot || '').startsWith('CULTURE_');
       const cultureEditor = isCulture ? `<section class="culture-workflow" data-culture-workflow="${escapeHtml(item.id)}"><h3>العزلات والاختبار الحساسي (Antibiogram)</h3><p class="muted">أضف كل عزلة منفصلة. أدخل تفسير الحساسية وفق إصدار CLSI/EUCAST والطريقة المعتمدة في المعمل؛ النظام لا يخمّن نقاط القطع.</p><div class="culture-isolates" data-culture-isolates="${escapeHtml(item.id)}"><p class="muted">جارٍ تحميل العزلات…</p></div>${!locked && !isPublished ? `<form class="culture-isolate-form" data-visit-test-id="${escapeHtml(item.id)}"><label>رقم العزلة<input name="isolateNumber" type="number" min="1" max="20" value="1" required></label><label>اسم الكائن الممرض / العزلة<input name="organismName" maxlength="200" required placeholder="مثال: Escherichia coli"></label><label>وصف النمو<input name="growthDescription" placeholder="Pure growth / mixed growth"></label><label>عدد المستعمرات<input name="colonyCount" type="number" min="0" step="any"></label><label>وحدة العد<input name="colonyCountUnit" value="CFU/mL"></label><label>طريقة التعريف<input name="identificationMethod" placeholder="Biochemical / MALDI-TOF / Automated"></label><label class="wide">ملاحظات<textarea name="notes" rows="2"></textarea></label><button class="button" type="submit">حفظ العزلة</button></form>` : ''}</section>` : '';
-      return `<section class="parameter" data-test-id="${escapeHtml(item.id)}" data-visit-id="${escapeHtml(visitId)}" data-test-status="${escapeHtml(item.status)}" data-published="${String(isPublished)}" data-test-code="${escapeHtml(item.test_code_snapshot || '')}" data-test-kind="${escapeHtml(item.technical_snapshot?.test_kind || item.tests_catalog?.test_kind || 'individual')}">
+      return `<section class="parameter" data-test-id="${escapeHtml(item.id)}" data-visit-id="${escapeHtml(visitId)}" data-test-status="${escapeHtml(item.worklistStatus||item.status)}" data-published="${String(isPublished)}" data-test-code="${escapeHtml(item.test_code_snapshot || '')}" data-test-kind="${escapeHtml(item.technical_snapshot?.test_kind || item.tests_catalog?.test_kind || 'individual')}">
         <div class="card-head"><strong>${escapeHtml(item.test_name_snapshot)}</strong><span class="pill">${escapeHtml(item.status)}</span></div>
         <div class="parameter-grid">${parameterControls}</div>${cultureEditor}
         <div class="actions">${isPublished ? '<button class="button button-secondary correct-test" data-test-id="' + escapeHtml(item.id) + '">تصحيح نتيجة منشورة</button>' : locked && group.visit?.status !== 'cancelled' && (group.visit?.status !== 'approved' || canCorrectApproved) ? '<button class="button button-secondary correct-unpublished-test" data-test-id="' + escapeHtml(item.id) + '">تصحيح النتيجة</button>' : locked ? '<span class="pill">التحليل مكتمل — النتائج للعرض فقط</span>' : ''}</div>
