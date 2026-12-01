@@ -80,6 +80,7 @@ test('results workbench keeps scoped quick filters and a clear page-local count 
   assert.doesNotMatch(launcher, /id="loginForm"/); assert.doesNotMatch(launcher, /id="loginPanel"/);
   assert.ok(launcherScript.includes('login.html?next=index.html'));
   assert.doesNotMatch(launcherScript, /signInWithEmail/);
+  assert.doesNotMatch(launcherScript, /loginPanel/);
   assert.ok(script.includes("item.worklistStatus=item.status==='completed'?'completed'"));
   assert.ok(script.includes("resultsByTest.get(item.id)?.length?'in_progress':'pending'"));
 });
