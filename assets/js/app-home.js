@@ -142,7 +142,7 @@ async function start() {
   if (!session) { globalThis.location.replace('login.html?next=index.html'); return; }
   state.context = await loadMyTenantContext();
   if (!state.context.tenants?.length) throw new Error('الحساب لا يملك معملًا نشطًا.');
-  $('loginPanel').hidden = true; $('workspace').hidden = false; $('signOut').hidden = false;
+  $('workspace').hidden = false; $('signOut').hidden = false;
   $('userLine').textContent = `الحساب: ${session.user.email || 'مستخدم مسجل'}`;
   $('tenantSelect').innerHTML = state.context.tenants.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
   $('tenantSelect').onchange = () => selectTenant($('tenantSelect').value).catch(e => notice(e.message, true));
