@@ -13,22 +13,12 @@
     <div><strong>Taiba Smart Lab</strong><span>تشغيل المعمل · تسجيل النتائج</span></div>
     <a href="reception.html" style="color:#fff;font-size:13px">الاستقبال</a>
     <a href="index.html" style="color:#fff;font-size:13px">الرئيسية</a>
-    <a href="sync-center.html" style="color:#fff;font-size:13px">المزامنة والنسخ المحلي</a><button id="signOut" class="button button-quiet" hidden>تسجيل الخروج</button>
+    <a href="sync-center.html" style="color:#fff;font-size:13px">المزامنة والنسخ المحلي</a><a href="login.html" style="color:#fff;font-size:13px">تسجيل الدخول</a><button id="signOut" class="button button-quiet" hidden>تسجيل الخروج</button>
   </header>
   <main class="shell">
-    <section id="loginPanel" class="panel login-panel">
-      <h1>تسجيل دخول المعمل</h1>
-      <p class="muted">استخدم حساب المعمل المخصص لك.</p>
-      <form id="loginForm" class="stack">
-        <label>البريد الإلكتروني<input id="email" type="email" autocomplete="username" required></label>
-        <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
-        <button class="button" type="submit">دخول</button>
-      </form>
-    </section>
-
     <section id="workspace" hidden>
       <section class="panel controls">
-        <div><h1>قائمة العمل</h1><p class="muted">اختر المعمل والفرع، ثم افتح الزيارة لإدخال النتائج ومراجعتها.</p></div>
+        <div><h1>قائمة العمل</h1><p id="resultsIdentity" class="muted">جارٍ تحميل هوية المستخدم والفرع…</p></div>
         <div class="selectors">
           <label>المعمل<select id="tenantSelect" required></select></label>
           <label>الفرع<select id="branchSelect" required></select></label>
@@ -36,6 +26,7 @@
         </div>
         <div class="toolbar"><button id="refreshButton" class="button button-secondary">تحديث القائمة</button><span id="contextStatus" class="muted" role="status"></span></div>
       </section>
+      <section class="panel work-filters" aria-label="فلاتر قائمة العمل"><div class="work-filter-row"><label>بحث في الصفحة الحالية<input id="workSearch" type="search" placeholder="اسم المريض أو رقم الزيارة"></label><label>حالة التحليل<select id="workStatusFilter"><option value="all">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="in_progress">جارٍ العمل</option><option value="completed">مكتمل</option></select></label></div><div id="workStatusCounts" class="work-status-counts" aria-live="polite"></div><p class="muted">العدادات والبحث هنا للصفحة المحمّلة فقط؛ التنقل بين الصفحات يعرض باقي النتائج. البحث بالباركود غير مفعّل لعدم وجود حقل باركود موحّد مثبت في قاعدة البيانات الحالية.</p></section>
       <section id="workList" class="work-list" aria-live="polite"></section>
       <section class="panel historical-results-lookup">
         <label class="history-toggle"><input id="showHistoricalToggle" type="checkbox"> إظهار النتائج التاريخية القديمة (لا تظهر افتراضيًا)</label>
