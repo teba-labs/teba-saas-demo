@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '../../core/supabase-client.js';
-import { signInWithEmail, getCurrentSession, signOut } from '../../core/auth/session.js';
+import { getCurrentSession, signOut } from '../../core/auth/session.js';
 import { loadMyTenantContext } from '../../core/tenant/context.js';
 import { getPreferredTenantId, getPreferredBranchId, rememberWorkspaceSelection } from '../../core/tenant/workspace-selection.js';
 import { listBranchWorkPage, listVisitWorkForReport } from '../../modules/laboratory/repository.js';
@@ -162,12 +162,29 @@ function evaluateDisplayRules(section){
 }
 
 
+function sessionOfflineLabel(){return globalThis.navigator?.onLine===false?' · وضع دون اتصال':'';}
+
+function applyWorkFilters(){
+ const host=$('workList');if(!host)return;
+ const query=String($('workSearch')?.value||'').trim().toLocaleLowerCase('ar');
+ const status=$('workStatusFilter')?.value||'all';
+ const counts={pending:0,in_progress:0,completed:0};
+ for(const row of state.work){if(counts[row.status]!==undefined)counts[row.status]++;}
+ $('workStatusCounts').innerHTML='<span>انتظار: '+counts.pending+'</span><span>جارٍ العمل: '+counts.in_progress+'</span><span>مكتمل: '+counts.completed+'</span><span>إجمالي الصفحة: '+state.work.length+'</span>';
+ for(const card of host.querySelectorAll('.work-card')){
+  const name=String(card.dataset.patientName||'').toLocaleLowerCase('ar'),number=String(card.dataset.visitNumber||'').toLocaleLowerCase('ar');
+  const tests=[...card.querySelectorAll('.parameter[data-test-status]')];
+  const statusMatch=status==='all'||tests.some(test=>test.dataset.testStatus===status);
+  const searchMatch=!query||name.includes(query)||number.includes(query);
+  card.hidden=!(statusMatch&&searchMatch);
+ }
+}
 async function startWorkspace() {
   const session = await getCurrentSession();
-  if (!session) { $('loginPanel').hidden = false; $('workspace').hidden = true; $('signOut').hidden = true; return; }
+  if (!session) { globalThis.location.replace('login.html?next=results-workbench.html'); return; }
   state.context = await loadMyTenantContext();
   state.userId = state.context.user.id;
-  $('loginPanel').hidden = true; $('workspace').hidden = false; $('signOut').hidden = false;
+  $('workspace').hidden = false; $('signOut').hidden = false;
   const tenantSelect = $('tenantSelect');
   tenantSelect.innerHTML = state.context.tenants.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('');
   if (!state.context.tenants.length) throw new Error('الحساب لا يملك معملًا نشطًا.');
@@ -218,6 +235,8 @@ async function loadBranch() {
   state.staff = staffRows;
   if (state.tenant.accountType === 'employee') state.staff = state.staff.filter(row => row.auth_user_id === state.userId);
   $('staffSelect').disabled = state.tenant.accountType === 'employee';
+  const staffLabel=$('staffSelect').closest('label');
+  if(state.tenant.accountType==='employee' && state.staff.length===1){$('staffSelect').value=state.staff[0].id;if(staffLabel)staffLabel.hidden=true;}else if(staffLabel){staffLabel.hidden=false;}
   $('staffSelect').innerHTML = state.staff.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.display_name)}</option>`).join('');
   if (!state.staff.length) { $('workList').innerHTML = '<div class="empty">لا يوجد موظف نشط مسجل لهذا الفرع. أضف الموظفين من إعدادات المعمل أولًا.</div>'; $('contextStatus').textContent = ''; return; }
   state.workPage = 0;
@@ -254,6 +273,7 @@ async function refreshWork() {
   state.work = result.rows.map(row=>{const local=localVisitById.get(row.visit_id);const marker=approvalByVisit.get(row.visit_id);const approvalStatus=marker?.approval_status==='pending_server_validation'?'pending_server_validation':marker?.approval_status==='conflict'?'local_approval_conflict':local?.local_approval_status;return approvalStatus?{...row,visits:{...(row.visits||{}),local_approval_status:approvalStatus,local_approved_at:marker?.approved_at||local?.local_approved_at,local_approved_by_staff_id:marker?.approved_by_staff_id||local?.local_approved_by_staff_id}}:row;});
   state.workCount = result.count;
   $('contextStatus').textContent = `الفرع: ${state.branch.name} · ${state.workCount} تحليل قيد المتابعة`;
+  $('resultsIdentity').textContent = `${state.tenant.name} · ${state.branch.name} · ${state.staff.find(row=>row.id===$('staffSelect').value)?.display_name||'حساب المالك'} · ${state.tenant.accountType==='owner'?'مالك المعمل':'موظف تشغيل'}${sessionOfflineLabel()}`;
   const pager = $('workPager');
   pager.hidden = state.workCount <= state.workPageSize;
   $('workPageStatus').textContent = `صفحة ${state.workPage + 1} من ${Math.max(1, Math.ceil(state.workCount / state.workPageSize))} · ${state.workCount} تحليل`;
@@ -362,6 +382,7 @@ async function renderWork() {
     host.append(card);
     loadHistoricalComparison(visitId,group.visit?.patients||{});
   }
+  applyWorkFilters();
   host.querySelectorAll('.edit-reference-range').forEach(btn => btn.addEventListener('click', () => editReferenceRange(btn)));
   if(!host.dataset.resultControlsBound){
     host.dataset.resultControlsBound='true';
@@ -1441,13 +1462,9 @@ async function searchHistorical(){
 $('showHistoricalToggle').addEventListener('change',()=>{$('historicalLookupPanel').hidden=!$('showHistoricalToggle').checked;if(!$('showHistoricalToggle').checked)$('historicalResultsList').replaceChildren();});
 $('searchHistoricalResults').addEventListener('click',()=>searchHistorical());
 $('historicalSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchHistorical();}});
-$('loginForm').addEventListener('submit', async (event) => {
-  event.preventDefault(); const button = event.currentTarget.querySelector('button[type="submit"]');
-  try { setBusy(button, true, 'جارٍ الدخول…'); await signInWithEmail($('email').value, $('password').value); await startWorkspace(); }
-  catch (error) { showNotice(error.message || 'تعذر تسجيل الدخول.', true); }
-  finally { setBusy(button, false); }
-});
 $('signOut').addEventListener('click', async () => { try { await signOut(); await startWorkspace(); } catch (error) { showNotice(error.message, true); } });
+$('workSearch').addEventListener('input',applyWorkFilters);
+$('workStatusFilter').addEventListener('change',applyWorkFilters);
 $('refreshButton').addEventListener('click', async () => { try { await refreshWork(); } catch (error) { showNotice(error.message, true); } });
 
 try { await startWorkspace(); window.dispatchEvent(new CustomEvent('taiba:results-context',{detail:{tenantId:state.tenant?.id,branchId:state.branch?.id,tenantSlug:state.tenant?.slug,tenantName:state.tenant?.name}})); } catch (error) { showNotice(error.message || 'تعذر تهيئة شاشة التشغيل.', true); }
