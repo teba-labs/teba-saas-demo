@@ -7,7 +7,7 @@
 - Preserved `signInWithEmail` / cached offline authentication from `core/auth/session.js`; the login screen reports online/offline state.
 - The results workbench resolves tenant and branch membership from `loadMyTenantContext()`. Employee staff identity is auto-selected from the authenticated `auth_user_id` mapping when one active staff record exists for the selected branch; branch and tenant pickers are disabled when only one authorized choice exists.
 - Added worklist text/status filters and status counters scoped explicitly to the currently loaded page (100 records), with the existing server pagination retained. The in-progress filter is derived from saved result rows for tests not yet completed.
-- Advanced the service-worker shell cache to v115 and added the new login page and module to the required offline app shell.
+- Advanced the service-worker shell cache to v116 and added the new login page and module to the required offline app shell.
 - Added static contract coverage for the shared login route and page-scoped worklist filters.
 
 ## Supabase verification
@@ -18,7 +18,7 @@
 
 ## Deliberate boundaries
 - Search and counters are page-local, not presented as whole-branch totals. Server-side pagination remains intact.
-- Barcode search is not fabricated because no confirmed barcode field exists in the inspected schema. The owner-only Free/Demo/plan badge reads the actual `subscriptions` → `subscription_plans.plan_name` record; it does not infer a plan when no subscription row exists.
+- Barcode search is not fabricated because no confirmed barcode field exists in the inspected schema. The owner-only badge reads the actual `subscriptions` → `subscription_plans.plan_name` record and `tenants.status`: it shows Demo for a trial tenant/subscription, Free only for an explicit free plan code, and otherwise the recorded plan name. It does not infer Free when no plan row exists.
 - Existing report publication remains flexible; no doctor-approval gate was added.
 - No production data, RLS policies, schema, Offline outbox, cached identity, result save/publish logic, or historical archive records were changed.
 
