@@ -164,6 +164,9 @@ function evaluateDisplayRules(section){
 
 function sessionOfflineLabel(){return state.sessionOffline?' · وضع دون اتصال':'';}
 
+function workStatusLabel(status){
+ return ({pending:'قيد الانتظار',in_progress:'جارٍ العمل',completed:'مكتمل',cancelled:'ملغي'})[status]||String(status||'—');
+}
 function applyWorkFilters(){
  const host=$('workList');if(!host)return;
  const query=String($('workSearch')?.value||'').trim().toLocaleLowerCase('ar');
@@ -367,6 +370,8 @@ async function renderWork() {
     const canPublishReport = state.portalEnabled && hasCompletedTests && !hasPendingTests && group.visit?.status !== 'cancelled';
     const itemsMarkup = group.items.map(item => {
       const locked = item.status === 'completed';
+      const workStatus=item.worklistStatus||item.status;
+      const statusClass=workStatus==='completed'?'status-completed':workStatus==='in_progress'?'status-progress':workStatus==='cancelled'?'status-cancelled':'status-pending';
       const canCorrectApproved = group.visit?.status === 'approved' && !isPublished && state.tenant?.accountType === 'owner';
       const params = item.technical_snapshot?.parameters ?? [];
       const groupedParams = new Map();
@@ -387,7 +392,7 @@ async function renderWork() {
       const isCulture = String(item.test_code_snapshot || '').startsWith('CULTURE_');
       const cultureEditor = isCulture ? `<section class="culture-workflow" data-culture-workflow="${escapeHtml(item.id)}"><h3>العزلات والاختبار الحساسي (Antibiogram)</h3><p class="muted">أضف كل عزلة منفصلة. أدخل تفسير الحساسية وفق إصدار CLSI/EUCAST والطريقة المعتمدة في المعمل؛ النظام لا يخمّن نقاط القطع.</p><div class="culture-isolates" data-culture-isolates="${escapeHtml(item.id)}"><p class="muted">جارٍ تحميل العزلات…</p></div>${!locked && !isPublished ? `<form class="culture-isolate-form" data-visit-test-id="${escapeHtml(item.id)}"><label>رقم العزلة<input name="isolateNumber" type="number" min="1" max="20" value="1" required></label><label>اسم الكائن الممرض / العزلة<input name="organismName" maxlength="200" required placeholder="مثال: Escherichia coli"></label><label>وصف النمو<input name="growthDescription" placeholder="Pure growth / mixed growth"></label><label>عدد المستعمرات<input name="colonyCount" type="number" min="0" step="any"></label><label>وحدة العد<input name="colonyCountUnit" value="CFU/mL"></label><label>طريقة التعريف<input name="identificationMethod" placeholder="Biochemical / MALDI-TOF / Automated"></label><label class="wide">ملاحظات<textarea name="notes" rows="2"></textarea></label><button class="button" type="submit">حفظ العزلة</button></form>` : ''}</section>` : '';
       return `<section class="parameter" data-test-id="${escapeHtml(item.id)}" data-visit-id="${escapeHtml(visitId)}" data-test-status="${escapeHtml(item.worklistStatus||item.status)}" data-published="${String(isPublished)}" data-test-code="${escapeHtml(item.test_code_snapshot || '')}" data-test-kind="${escapeHtml(item.technical_snapshot?.test_kind || item.tests_catalog?.test_kind || 'individual')}">
-        <div class="card-head"><strong>${escapeHtml(item.test_name_snapshot)}</strong><span class="pill">${escapeHtml(item.status)}</span></div>
+        <div class="card-head"><strong>${escapeHtml(item.test_name_snapshot)}</strong><span class="pill ${statusClass}">${escapeHtml(workStatusLabel(workStatus))}</span></div>
         <div class="parameter-grid">${parameterControls}</div>${cultureEditor}
         <div class="actions">${isPublished ? '<button class="button button-secondary correct-test" data-test-id="' + escapeHtml(item.id) + '">تصحيح نتيجة منشورة</button>' : locked && group.visit?.status !== 'cancelled' && (group.visit?.status !== 'approved' || canCorrectApproved) ? '<button class="button button-secondary correct-unpublished-test" data-test-id="' + escapeHtml(item.id) + '">تصحيح النتيجة</button>' : locked ? '<span class="pill">التحليل مكتمل — النتائج للعرض فقط</span>' : ''}</div>
       </section>`;
