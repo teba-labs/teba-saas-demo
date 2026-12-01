@@ -69,7 +69,7 @@ test('results workbench keeps scoped quick filters and a clear page-local count 
   assert.match(page, /id="workSearch"/);
   assert.match(page, /id="workStatusFilter"/);
   assert.ok(script.includes('إجمالي الصفحة'));
-  assert.match(script, /function applyWorkFilters\\(\\)/);
+  assert.ok(script.includes('function applyWorkFilters()'));
   assert.match(script, /resultsIdentity/);
-  assert.match(script, /state\\.sessionOffline = Boolean\\(session\\.offline\\)/);
+  assert.ok(script.includes('state.sessionOffline = Boolean(session.offline)'));
 });
