@@ -161,3 +161,5 @@ body.results-workbench-page{height:100dvh;overflow:hidden}
 /* Highlight a visit opened directly from reception. */
 .work-card.requested-visit{outline:3px solid #168c78;outline-offset:3px;scroll-margin-top:18px}
 @media(prefers-reduced-motion:reduce){.work-card.requested-visit{scroll-behavior:auto}}
+
+.work-filter-row{display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr);gap:12px}.work-status-counts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.work-status-counts span{background:#edf4f2;color:#24594f;border-radius:18px;padding:6px 10px;font-size:12px;font-weight:700}.work-card[hidden]{display:none!important}@media(max-width:680px){.work-filter-row{grid-template-columns:1fr}}
