@@ -13,7 +13,7 @@ test('results workbench is a separate authenticated page and imports tenant-scop
   assert.doesNotMatch(script, /signInWithEmail/);
   assert.ok(script.includes('login.html?next=results-workbench.html'));
   const loginPage=read('app/login.html'); const loginScript=read('assets/js/login.js');
-  assert.match(loginPage, /id="loginForm"/); assert.match(loginScript, /signInWithEmail/);
+  assert.match(loginPage, /id="loginForm"/); assert.match(loginScript, /signInWithEmail/); assert.ok(loginScript.includes('session?.user?.id && !session.offline'), 'cached offline identity must require password entry');
   assert.match(script, /loadMyTenantContext/);
   assert.match(script, /listBranchWorkPage\(\{ tenantId: state\.tenant\.id, branchId: state\.branch\.id, page: state\.workPage, pageSize: state\.workPageSize \}\)/);
   assert.match(script, /listResultsForVisitTests\(/);
