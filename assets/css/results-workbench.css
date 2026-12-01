@@ -165,3 +165,5 @@ body.results-workbench-page{height:100dvh;overflow:hidden}
 .work-filter-row{display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr);gap:12px}.work-status-counts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.work-status-counts span{background:#edf4f2;color:#24594f;border-radius:18px;padding:6px 10px;font-size:12px;font-weight:700}.work-card[hidden]{display:none!important}@media(max-width:680px){.work-filter-row{grid-template-columns:1fr}}
 
 .plan-badge{display:inline-flex;width:max-content;margin:0 0 8px;background:#e6f1ee;color:#155748;font-weight:800}
+
+.pill.status-pending{background:#fff3d8;color:#8a5b09}.pill.status-progress{background:#e4f0ff;color:#245b94}.pill.status-completed{background:#e2f4e9;color:#17643d}.pill.status-cancelled{background:#edf0f2;color:#59636b}
