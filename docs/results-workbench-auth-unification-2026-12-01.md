@@ -3,11 +3,11 @@
 ## Applied on main
 - Added `app/login.html` and `assets/js/login.js` as the shared sign-in entry point.
 - The results workbench no longer renders its own email/password form. An unauthenticated user is redirected to the shared login page and returned to the requested workbench after sign-in.
-- The main launcher routes unauthenticated users through the same login page.
+- The main launcher no longer contains a second login form; unauthenticated users are routed through the same login page. The login page does not auto-enter from a cached offline identity: the user must provide the locally verified password.
 - Preserved `signInWithEmail` / cached offline authentication from `core/auth/session.js`; the login screen reports online/offline state.
 - The results workbench resolves tenant and branch membership from `loadMyTenantContext()`. Employee staff identity is auto-selected from the authenticated `auth_user_id` mapping when one active staff record exists for the selected branch; branch and tenant pickers are disabled when only one authorized choice exists.
-- Added worklist text/status filters and status counters scoped explicitly to the currently loaded page (100 records), with the existing server pagination retained.
-- Advanced the service-worker shell cache to v112 and added the new login page and module to the required offline app shell.
+- Added worklist text/status filters and status counters scoped explicitly to the currently loaded page (100 records), with the existing server pagination retained. The in-progress filter is derived from saved result rows for tests not yet completed.
+- Advanced the service-worker shell cache to v113 and added the new login page and module to the required offline app shell.
 - Added static contract coverage for the shared login route and page-scoped worklist filters.
 
 ## Supabase verification
