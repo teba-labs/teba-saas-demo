@@ -1,4 +1,4 @@
-import { getCurrentSession, signInWithEmail, signOut } from '../../core/auth/session.js';
+import { getCurrentSession, signOut } from '../../core/auth/session.js';
 import { loadMyTenantContext } from '../../core/tenant/context.js';
 import { getPreferredTenantId, getPreferredBranchId, rememberWorkspaceSelection } from '../../core/tenant/workspace-selection.js';
 import { getCurrentWorkday } from '../../modules/workday/repository.js';
@@ -153,18 +153,7 @@ async function start() {
 }
 const env = validateEnvironment(APP_ENV);
 $('environment').textContent = env.valid ? 'بيئة التشغيل الأساسية' : 'إعداد الاتصال غير مكتمل';
-if (!env.valid) {
-  $('loginButton').disabled = true;
-  $('configNotice').hidden = false;
-  $('configNotice').textContent = env.problems?.join(' ') || 'راجع إعدادات الاتصال بالسحابة الأساسية.';
-}
-$('loginForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const button = $('loginButton'); button.disabled = true; button.textContent = 'جارٍ تسجيل الدخول…';
-  try { await signInWithEmail($('email').value, $('password').value); await start(); }
-  catch (err) { notice(err.message || 'تعذر تسجيل الدخول.', true); }
-  finally { button.disabled = !env.valid; button.innerHTML = 'دخول إلى مساحة العمل <span aria-hidden="true">←</span>'; }
-});
+if (!env.valid) notice(env.problems?.join(' ') || 'راجع إعدادات الاتصال بالسحابة الأساسية.', true);
 $('signOut').addEventListener('click', async () => {
   try { await signOut(); state.context = null; state.tenant = null; state.branch = null; await start(); }
   catch (e) { notice(e.message || 'تعذر تسجيل الخروج.', true); }
