@@ -295,7 +295,9 @@ async function refreshWork() {
   state.work = result.rows.map(row=>{const local=localVisitById.get(row.visit_id);const marker=approvalByVisit.get(row.visit_id);const approvalStatus=marker?.approval_status==='pending_server_validation'?'pending_server_validation':marker?.approval_status==='conflict'?'local_approval_conflict':local?.local_approval_status;return approvalStatus?{...row,visits:{...(row.visits||{}),local_approval_status:approvalStatus,local_approved_at:marker?.approved_at||local?.local_approved_at,local_approved_by_staff_id:marker?.approved_by_staff_id||local?.local_approved_by_staff_id}}:row;});
   state.workCount = result.count;
   $('contextStatus').textContent = `الفرع: ${state.branch.name} · ${state.workCount} تحليل قيد المتابعة`;
-  $('resultsIdentity').textContent = `${state.tenant.name} · ${state.branch.name} · ${state.staff.find(row=>row.id===$('staffSelect').value)?.display_name||'حساب المالك'} · ${state.tenant.accountType==='owner'?'مالك المعمل':'موظف تشغيل'}${state.tenant.accountType==='owner'&&state.tenantPlan?.planName?' · الباقة: '+state.tenantPlan.planName:''}${sessionOfflineLabel()}`;
+  $('planBadge').hidden=!(state.tenant.accountType==='owner'&&state.tenantPlan?.planName);
+  $('planBadge').textContent=state.tenantPlan?.planName||'';
+  $('resultsIdentity').textContent = `${state.tenant.name} · ${state.branch.name} · ${state.staff.find(row=>row.id===$('staffSelect').value)?.display_name||'حساب المالك'} · ${state.tenant.accountType==='owner'?'مالك المعمل':'موظف تشغيل'}${sessionOfflineLabel()}`;
   const pager = $('workPager');
   pager.hidden = state.workCount <= state.workPageSize;
   $('workPageStatus').textContent = `صفحة ${state.workPage + 1} من ${Math.max(1, Math.ceil(state.workCount / state.workPageSize))} · ${state.workCount} تحليل`;
