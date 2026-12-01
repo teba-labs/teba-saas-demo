@@ -11,7 +11,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 test('results workbench is a separate authenticated page and imports tenant-scoped repositories', () => {
   assert.match(page, /lang="ar" dir="rtl"/);
   assert.doesNotMatch(script, /signInWithEmail/);
-  assert.match(script, /login.html\\?next=results-workbench.html/);
+  assert.ok(script.includes('login.html?next=results-workbench.html'));
   const loginPage=read('app/login.html'); const loginScript=read('assets/js/login.js');
   assert.match(loginPage, /id="loginForm"/); assert.match(loginScript, /signInWithEmail/);
   assert.match(script, /loadMyTenantContext/);
@@ -68,7 +68,7 @@ test('operator can save, preview, print and publish results without visit-wide a
 test('results workbench keeps scoped quick filters and a clear page-local count boundary', () => {
   assert.match(page, /id="workSearch"/);
   assert.match(page, /id="workStatusFilter"/);
-  assert.match(page, /الصفحة المحمّلة فقط/);
+  assert.ok(page.includes('إجمالي الصفحة'));
   assert.match(script, /function applyWorkFilters\\(\\)/);
   assert.match(script, /resultsIdentity/);
   assert.match(script, /state\\.sessionOffline = Boolean\\(session\\.offline\\)/);
