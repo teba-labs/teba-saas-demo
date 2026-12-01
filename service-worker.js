@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taiba-smart-lab-shell-v116';
+const CACHE_NAME = 'taiba-smart-lab-shell-v117';
 const APP_SHELL = [
   './app/manifest.webmanifest', './app/icons/icon-192.svg', './app/icons/icon-512.svg',
   './app/index.html', './app/site-preview.html', './website/index.html', './website/site.css', './website/public-site-ui.js', './app/catalog.html', './app/reception.html', './app/workday.html', './app/results-workbench.html', './app/result-entry.html', './app/sync-center.html',
@@ -27,8 +27,8 @@ const REQUIRED_APP_SHELL = [
   './app/index.html', './app/reception.html', './app/manifest.webmanifest',
   './app/icons/icon-192.svg', './app/icons/icon-512.svg',
   './assets/js/reception.js', './assets/js/results-workbench.js', './modules/reception/doctor-directory.js',
-  './assets/js/results-workbench.js?v=visit-results-management-20261201-auth-v1',
-  './assets/css/results-workbench.css?v=results-workspace-20261201-auth-v1',
+  './assets/js/results-workbench.js?v=visit-results-management-20261201-auth-v2',
+  './assets/css/results-workbench.css?v=results-workspace-20261201-auth-v2',
   './assets/js/sync-center.js', './modules/ui/keyboard-navigation.js',
   './core/supabase-client.js', './offline/database.js', './offline/outbox.js',
   './offline/supabase-adapters.js',
