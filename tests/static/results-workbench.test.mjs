@@ -71,5 +71,7 @@ test('results workbench keeps scoped quick filters and a clear page-local count 
   assert.ok(script.includes('إجمالي الصفحة'));
   assert.ok(script.includes('function applyWorkFilters()'));
   assert.match(script, /resultsIdentity/);
+  assert.match(page, /id="planBadge"/);
+  assert.ok(script.includes('subscription_plans(plan_code,plan_name)'));
   assert.ok(script.includes('state.sessionOffline = Boolean(session.offline)'));
 });
