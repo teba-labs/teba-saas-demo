@@ -1,0 +1,10 @@
+import { signInWithEmail, getCurrentSession } from '../../core/auth/session.js';
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search),requested=params.get('next')||'index.html';
+const allowedNext=['index.html','results-workbench.html','reception.html','workday.html','sync-center.html'];
+const next=allowedNext.includes(requested)?requested:'index.html';
+const notice=(message,error=false)=>{const el=$('loginNotice');el.hidden=false;el.textContent=message;el.dataset.error=String(error);};
+const session=await getCurrentSession().catch(()=>null);if(session?.user?.id)location.replace(next);
+$('loginConnection').textContent=navigator.onLine?'متصل بالإنترنت':'دون اتصال · دخول محلي للأجهزة المجهزة';
+$('loginForm').addEventListener('submit',async event=>{event.preventDefault();const button=$('loginButton');button.disabled=true;button.textContent='جارٍ التحقق…';try{await signInWithEmail($('email').value,$('password').value);location.replace(next);}catch(error){notice(error?.message||'تعذر تسجيل الدخول. تحقق من البيانات أو اتصال الجهاز.',true);}finally{button.disabled=false;button.textContent='دخول إلى مساحة العمل';}});
+window.addEventListener('online',()=>$('loginConnection').textContent='متصل بالإنترنت');window.addEventListener('offline',()=>$('loginConnection').textContent='دون اتصال · دخول محلي للأجهزة المجهزة');
