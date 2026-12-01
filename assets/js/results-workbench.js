@@ -162,7 +162,7 @@ function evaluateDisplayRules(section){
 }
 
 
-function sessionOfflineLabel(){return globalThis.navigator?.onLine===false?' · وضع دون اتصال':'';}
+function sessionOfflineLabel(){return state.sessionOffline?' · وضع دون اتصال':'';}
 
 function applyWorkFilters(){
  const host=$('workList');if(!host)return;
@@ -174,6 +174,7 @@ function applyWorkFilters(){
  for(const card of host.querySelectorAll('.work-card')){
   const name=String(card.dataset.patientName||'').toLocaleLowerCase('ar'),number=String(card.dataset.visitNumber||'').toLocaleLowerCase('ar');
   const tests=[...card.querySelectorAll('.parameter[data-test-status]')];
+  for(const test of tests)test.hidden=status!=='all'&&test.dataset.testStatus!==status;
   const statusMatch=status==='all'||tests.some(test=>test.dataset.testStatus===status);
   const searchMatch=!query||name.includes(query)||number.includes(query);
   card.hidden=!(statusMatch&&searchMatch);
@@ -182,6 +183,7 @@ function applyWorkFilters(){
 async function startWorkspace() {
   const session = await getCurrentSession();
   if (!session) { globalThis.location.replace('login.html?next=results-workbench.html'); return; }
+  state.sessionOffline = Boolean(session.offline);
   state.context = await loadMyTenantContext();
   state.userId = state.context.user.id;
   $('workspace').hidden = false; $('signOut').hidden = false;
@@ -200,6 +202,7 @@ async function selectTenant(tenantId) {
   const branches = state.tenant.branches ?? [];
   $('branchSelect').innerHTML = branches.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join('');
   $('branchSelect').onchange = () => loadBranch();
+  $('branchSelect').disabled = branches.length <= 1;
   $('branchSelect').value = getPreferredBranchId(state.tenant.id, branches) || '';
   if (!branches.length) { $('workList').innerHTML = '<div class="empty">لا يوجد فرع متاح لهذا الحساب.</div>'; return; }
   await loadBranch();
