@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taiba-smart-lab-shell-v110';
+const CACHE_NAME = 'taiba-smart-lab-shell-v111';
 const APP_SHELL = [
   './app/manifest.webmanifest', './app/icons/icon-192.svg', './app/icons/icon-512.svg',
   './app/index.html', './app/site-preview.html', './website/index.html', './website/site.css', './website/public-site-ui.js', './app/catalog.html', './app/reception.html', './app/workday.html', './app/results-workbench.html', './app/result-entry.html', './app/sync-center.html',
@@ -31,6 +31,8 @@ const REQUIRED_APP_SHELL = [
   './assets/js/sync-center.js', './modules/ui/keyboard-navigation.js',
   './core/supabase-client.js', './offline/database.js', './offline/outbox.js',
   './offline/supabase-adapters.js'
+  './app/login.html',
+  './assets/js/login.js',
 ];
 
 async function cacheOptionalShellAsset(cache, asset) {
